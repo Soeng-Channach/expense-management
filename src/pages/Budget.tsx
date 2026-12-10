@@ -43,7 +43,7 @@ export function Budget() {
   const decimals = currencyDecimals(currency);
   const amountProps = {
     type: 'number' as const,
-    step: decimals === 0 ? '1' : '0.01',
+    step: 'any',
     inputMode: decimals === 0 ? ('numeric' as const) : ('decimal' as const),
     prefix: currencySymbol(currency),
     placeholder: decimals === 0 ? '0' : '0.00',
@@ -188,7 +188,7 @@ export function Budget() {
 
       {/* Overall */}
       <Card>
-        <CardHeader title="Monthly budget" subtitle="A limit on everything you spend this month" />
+        <CardHeader title="Monthly budget" subtitle="A limit on everything you spend in a month" />
         {overall.amount > 0 ? (
           <BudgetProgressCard status={overall} currency={currency} />
         ) : (

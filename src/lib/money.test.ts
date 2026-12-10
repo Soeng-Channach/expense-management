@@ -114,6 +114,7 @@ describe('formatCurrencyShort', () => {
     expect(digits(formatCurrencyShort(1.25, 'USD'))).toBe('125');
     expect(digits(formatCurrencyShort(198.75, 'USD'))).toBe('19875');
     expect(digits(formatCurrencyShort(9999.99, 'USD'))).toBe('999999');
+    expect(formatCurrencyShort(198750, 'KHR')).toBe('៛198,750');
   });
 
   it('shortens only large figures', () => {

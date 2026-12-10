@@ -47,12 +47,14 @@ export function formatCurrency(
 }
 
 /**
- * For tight spots such as summary strips: the exact amount while it fits
- * ("$198.75"), and a shortened one only for large figures ("$12.3K").
- * Small amounts are never rounded, so they always match the rest of the page.
+ * For tight spots such as summary strips: the exact amount whenever it fits
+ * ("$198.75", "៛198,750"), and a shortened one only when it would not
+ * ("$12.3K", "៛4.1M"). Everyday amounts are never rounded, so they always
+ * match the rest of the page.
  */
 export function formatCurrencyShort(amount: number, currency = 'USD'): string {
-  return formatCurrency(amount, currency, { compact: Math.abs(amount) >= 10000 });
+  const exact = formatCurrency(amount, currency);
+  return exact.length <= 9 ? exact : formatCurrency(amount, currency, { compact: true });
 }
 
 export function formatNumber(value: number): string {

@@ -43,8 +43,8 @@ export function BudgetProgressCard({ status, currency }: BudgetProgressCardProps
           )}
         >
           {isOver
-            ? 'Spending has passed the limit for this month.'
-            : `${formatPercent(usage)} used. Go easy for the rest of the month.`}
+            ? 'Spending has passed the limit.'
+            : `${formatPercent(usage)} of the budget is used.`}
         </p>
       )}
     </div>

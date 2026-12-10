@@ -461,3 +461,25 @@ describe('every-month budget', () => {
     expect((await db.settings.get(1))?.defaultBudget).toBeUndefined();
   });
 });
+
+describe('resuming a repeating transaction on its due date', () => {
+  it('is recorded by the next processing run, once', async () => {
+    const id = await addRecurring(
+      {
+        type: 'expense',
+        amount: 10,
+        currency: 'USD',
+        category: 'Bills',
+        description: 'Gym',
+        frequency: 'weekly',
+        startDate: '2026-06-01',
+      },
+      '2026-06-01'
+    );
+    await setRecurringActive(id, false);
+    await setRecurringActive(id, true, '2026-06-15'); // a due date
+    expect((await db.recurring.get(id))?.nextDate).toBe('2026-06-15');
+    expect(await processRecurring('2026-06-15')).toBe(1);
+    expect(await processRecurring('2026-06-15')).toBe(0);
+  });
+});

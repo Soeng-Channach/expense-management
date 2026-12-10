@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { format } from 'date-fns';
+import { format, parseISO } from 'date-fns';
 import { ChevronRight, PieChart, Plus } from 'lucide-react';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -16,22 +16,31 @@ import { useMonthBudgets } from '@/hooks/useBudgets';
 import { useRecentTransactions } from '@/hooks/useTransactions';
 import { useCategories } from '@/hooks/useCategories';
 import { useMoney } from '@/hooks/useMoney';
+import { useToday } from '@/hooks/useToday';
 import { useTransactionModal } from '@/context/TransactionModalContext';
 import { formatCurrency, formatCurrencyShort, formatPercent } from '@/lib/format';
+import { cn } from '@/lib/cn';
 
 const cardLink =
   'flex items-center rounded-lg text-sm font-semibold text-brand-700 hover:text-brand-900 dark:text-brand-300 dark:hover:text-brand-200';
 
 export function Dashboard() {
+  const today = useToday();
   const stats = useStats(6);
-  const budgets = useMonthBudgets();
+  const budgets = useMonthBudgets(today.slice(0, 7));
   const recent = useRecentTransactions(5);
   const { lookup } = useCategories();
   const { currency } = useMoney();
   const { openAdd } = useTransactionModal();
 
+  // With spending but no income yet this month, the bar is simply full.
   const spentShare =
-    stats.monthlyIncome > 0 ? (stats.monthlyExpense / stats.monthlyIncome) * 100 : 0;
+    stats.monthlyIncome > 0
+      ? (stats.monthlyExpense / stats.monthlyIncome) * 100
+      : stats.monthlyExpense > 0
+        ? 100
+        : 0;
+  const balanceText = formatCurrency(stats.balance, currency);
   const hasBudget = budgets.overall.amount > 0 || budgets.categories.length > 0;
 
   return (
@@ -41,21 +50,29 @@ export function Dashboard() {
         <div className="grid gap-8 lg:grid-cols-[1.15fr_1fr] lg:items-end">
           <div>
             <p className="text-sm font-medium text-brand-200">Balance</p>
-            <p className="figure mt-1 break-words text-5xl font-bold sm:text-6xl">
-              {formatCurrency(stats.balance, currency)}
+            <p
+              className={cn(
+                'figure mt-1 font-bold',
+                // Long riel balances get a smaller size instead of wrapping.
+                balanceText.length > 9 ? 'text-4xl sm:text-5xl' : 'text-5xl sm:text-6xl'
+              )}
+            >
+              {balanceText}
             </p>
             <p className="mt-3 text-sm text-brand-200">
-              {stats.totalIncome > 0
-                ? stats.balance >= 0
+              {!stats.hasData
+                ? 'Add your income and expenses to see where you stand.'
+                : stats.totalIncome > 0 && stats.balance >= 0
                   ? `You have kept ${formatPercent(stats.savingsRate)} of everything you earned.`
-                  : 'You have spent more than you earned so far.'
-                : 'Add your income and expenses to see where you stand.'}
+                  : stats.totalIncome > 0
+                    ? 'You have spent more than you earned so far.'
+                    : 'Only spending is recorded so far. Add your income to see what is left.'}
             </p>
           </div>
 
           <div>
             <p className="text-sm font-medium text-brand-200">
-              {format(new Date(), 'MMMM')}
+              {format(parseISO(today), 'MMMM')}
             </p>
             <dl className="mt-2 space-y-1.5">
               <div className="flex items-baseline justify-between gap-4">
@@ -82,9 +99,11 @@ export function Dashboard() {
                 style={{ width: `${Math.min(spentShare, 100)}%` }}
               />
             </div>
-            {stats.monthlyIncome > 0 && (
+            {(stats.monthlyIncome > 0 || stats.monthlyExpense > 0) && (
               <p className="mt-2 text-xs text-brand-200">
-                {formatPercent(spentShare)} of this month's income is spent.
+                {stats.monthlyIncome > 0
+                  ? `${formatPercent(spentShare)} of this month's income is spent.`
+                  : 'No income recorded this month yet.'}
               </p>
             )}
           </div>
