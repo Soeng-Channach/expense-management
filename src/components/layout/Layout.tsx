@@ -8,13 +8,16 @@ import { InstallPrompt } from '@/components/InstallPrompt';
 import { PWABadge } from '@/components/PWABadge';
 import { useToast } from '@/context/ToastContext';
 import { processRecurring } from '@/db/repository';
+import { useToday } from '@/hooks/useToday';
 
 export function Layout() {
   const { toast } = useToast();
+  const today = useToday();
 
-  // Record repeating transactions that came due since the app was last open.
+  // Record repeating transactions that came due: on launch, and again when
+  // the date changes while the app is left open.
   useEffect(() => {
-    processRecurring()
+    processRecurring(today)
       .then((count) => {
         if (count > 0) {
           toast(
@@ -26,7 +29,7 @@ export function Layout() {
       .catch(() => {
         // Not fatal: the rules stay due and are retried on the next launch.
       });
-  }, [toast]);
+  }, [toast, today]);
 
   return (
     <div className="min-h-screen bg-canvas">

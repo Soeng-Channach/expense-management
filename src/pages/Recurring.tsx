@@ -8,7 +8,7 @@ import { useRecurring } from '@/hooks/useRecurring';
 import { useCategories } from '@/hooks/useCategories';
 import { useToast } from '@/context/ToastContext';
 import { useTransactionModal } from '@/context/TransactionModalContext';
-import { setRecurringActive, deleteRecurring } from '@/db/repository';
+import { setRecurringActive, deleteRecurring, processRecurring } from '@/db/repository';
 import { FREQUENCY_LABEL } from '@/lib/recurring';
 import { formatDateLabel } from '@/lib/date';
 import { formatCurrency } from '@/lib/format';
@@ -29,6 +29,8 @@ export function Recurring() {
   const toggle = async (rule: RecurringRule) => {
     if (rule.id == null) return;
     await setRecurringActive(rule.id, !rule.active);
+    // A rule resumed on its due date is recorded straight away.
+    if (!rule.active) await processRecurring();
     toast(rule.active ? 'Paused' : 'Resumed', 'success');
   };
 

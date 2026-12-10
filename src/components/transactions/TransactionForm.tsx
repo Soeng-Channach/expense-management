@@ -105,7 +105,16 @@ export function TransactionForm({
   const repeat = watch('repeat');
   const description = watch('description');
   const date = watch('date');
-  const options = byType[type];
+  // A transaction keeps its category name even after that category is
+  // deleted; keep it selectable so editing the amount does not re-file it.
+  const options = useMemo(() => {
+    const list = byType[type];
+    const kept = transaction?.category;
+    if (!kept || transaction?.type !== type || list.some((c) => c.name === kept)) {
+      return list;
+    }
+    return [...list, { name: kept, type }];
+  }, [byType, type, transaction]);
   const decimals = currencyDecimals(selectedCurrency);
 
   // One-tap descriptions: the user's own most-used ones, then starters.
@@ -207,7 +216,9 @@ export function TransactionForm({
         <Input
           id="amount"
           type="number"
-          step={decimals === 0 ? '1' : '0.01'}
+          // "any": the browser must not block saving an older entry that has
+          // more decimals than the currency uses; amounts are rounded on save.
+          step="any"
           inputMode={decimals === 0 ? 'numeric' : 'decimal'}
           // Focusing the first field of a dialog the user opened is expected
           // ARIA dialog behaviour, so autoFocus is intentional here.
