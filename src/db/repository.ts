@@ -135,6 +135,28 @@ export async function copyBudgets(from: string, to: string): Promise<number> {
   });
 }
 
+/**
+ * Sets (or with `null`, clears) the budget used by every month that has no
+ * amount of its own. When `month` is given, that month's own overall budget is
+ * removed so it follows the new every-month amount too.
+ */
+export async function setDefaultBudget(
+  amount: number | null,
+  currency: string,
+  month?: string
+): Promise<void> {
+  await ensureSettings();
+  await db.transaction('rw', db.settings, db.budgets, async () => {
+    await db.settings.update(1, {
+      defaultBudget: amount == null ? undefined : roundMoney(amount, currency),
+      defaultBudgetCurrency: amount == null ? undefined : currency,
+    });
+    if (month) {
+      await db.budgets.where('[month+category]').equals([month, '']).delete();
+    }
+  });
+}
+
 /* ------------------------------ Recurring ------------------------------- */
 
 export interface RecurringInput {

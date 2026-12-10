@@ -182,3 +182,16 @@ currency or an exchange rate never rewrites stored amounts.
   Khmer and Korean descriptions intact and one row per transaction.
 - **TC-DAT-15:** Settings → **Protect** asks the browser for persistent storage and
   reports the result.
+
+## 12. Everyday use (1.1 additions)
+
+- **TC-USE-01:** Transactions opens on the current month. The arrows move a month
+  at a time; **Show all time** lists everything; typing in the search box looks
+  through every month.
+- **TC-USE-02:** Budget → enter 1000 with **Use this budget every month** ticked →
+  Set budget. Next month shows 1000 without setting anything.
+- **TC-USE-03:** In one month, untick the box, enter 700 → Update. That month uses
+  700; other months still use 1000. The bin in that month returns it to 1000.
+- **TC-USE-04:** On a phone, **Back up now** opens the share sheet with one `.json`
+  file. Closing the sheet without sending does not update "Last backup". On a
+  computer the file downloads.

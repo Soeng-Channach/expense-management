@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { addMonths, format, parseISO } from 'date-fns';
-import { ChevronLeft, ChevronRight, Copy, Pencil, Trash2, Wallet } from 'lucide-react';
+import { Copy, Pencil, Trash2, Wallet } from 'lucide-react';
+import { MonthNav } from '@/components/ui/MonthNav';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -13,18 +13,20 @@ import { useMonthBudgets } from '@/hooks/useBudgets';
 import { useTransactions } from '@/hooks/useTransactions';
 import { useCategories } from '@/hooks/useCategories';
 import { useMoney } from '@/hooks/useMoney';
+import { useSettings } from '@/hooks/useSettings';
 import { useToast } from '@/context/ToastContext';
-import { setBudget, deleteBudget, copyBudgets } from '@/db/repository';
+import {
+  setBudget,
+  deleteBudget,
+  copyBudgets,
+  setDefaultBudget,
+} from '@/db/repository';
 import { categoryBreakdown } from '@/lib/analytics';
 import { roundMoney, currencyDecimals } from '@/lib/currency';
-import { currentMonthKey, monthKey, formatMonthLabel } from '@/lib/date';
+import { currentMonthKey, monthKey, formatMonthLabel, shiftMonth } from '@/lib/date';
+import { convertAmount } from '@/lib/currency';
 import { currencySymbol } from '@/lib/format';
 
-const shiftMonth = (month: string, delta: number) =>
-  format(addMonths(parseISO(`${month}-01`), delta), 'yyyy-MM');
-
-const navButton =
-  'rounded-full p-2 text-content-muted transition hover:bg-surface-muted hover:text-content focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40';
 const iconButton =
   'rounded-lg p-1.5 text-content-muted transition hover:bg-surface-muted hover:text-content focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40';
 
@@ -34,7 +36,8 @@ export function Budget() {
   const previous = useMonthBudgets(shiftMonth(month, -1));
   const { all } = useTransactions();
   const { byType, lookup } = useCategories();
-  const { currency, convert, normalize } = useMoney();
+  const { currency, convert, normalize, rates } = useMoney();
+  const { settings } = useSettings();
   const { toast } = useToast();
 
   const decimals = currencyDecimals(currency);
@@ -47,7 +50,21 @@ export function Budget() {
   };
 
   const overallRow = useMemo(() => stored.find((b) => b.category === ''), [stored]);
+  // The budget that applies to every month without one of its own.
+  const everyMonthAmount =
+    settings.defaultBudget != null && settings.defaultBudget > 0
+      ? roundMoney(
+          convertAmount(
+            settings.defaultBudget,
+            settings.defaultBudgetCurrency ?? currency,
+            currency,
+            rates
+          ),
+          currency
+        )
+      : null;
   const [amount, setAmount] = useState('');
+  const [everyMonth, setEveryMonth] = useState(true);
   const [category, setCategory] = useState('');
   const [categoryAmount, setCategoryAmount] = useState('');
 
@@ -57,9 +74,13 @@ export function Budget() {
     setAmount(
       overallRow
         ? String(roundMoney(convert(overallRow.amount, overallRow.currency), currency))
-        : ''
+        : everyMonthAmount != null
+          ? String(everyMonthAmount)
+          : ''
     );
-  }, [overallRow, convert, currency]);
+    // Ticked unless this month has an amount of its own.
+    setEveryMonth(!overallRow);
+  }, [overallRow, everyMonthAmount, convert, currency]);
 
   useEffect(() => {
     setCategory('');
@@ -98,8 +119,28 @@ export function Budget() {
       toast('Enter a budget amount above 0', 'error');
       return;
     }
-    await setBudget(month, value, currency);
-    toast('Budget saved', 'success');
+    if (everyMonth) {
+      await setDefaultBudget(value, currency, month);
+      toast('Budget saved for every month', 'success');
+    } else {
+      await setBudget(month, value, currency);
+      toast(`Budget saved for ${formatMonthLabel(month)}`, 'success');
+    }
+  };
+
+  const removeOverall = async () => {
+    if (overallRow?.id != null) {
+      await deleteBudget(overallRow.id);
+      toast(
+        everyMonthAmount != null
+          ? 'Back to your every-month budget'
+          : 'Budget removed',
+        'success'
+      );
+    } else {
+      await setDefaultBudget(null, currency);
+      toast('Budget removed', 'success');
+    }
   };
 
   const saveCategory = async () => {
@@ -133,26 +174,11 @@ export function Budget() {
     );
   };
 
-  const isCurrent = month === currentMonthKey();
   const canCopy = stored.length === 0 && previous.stored.length > 0;
 
   return (
     <div className="space-y-4">
-      {/* Month navigator */}
-      <div className="flex items-center justify-between">
-        <button onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Previous month" className={navButton}>
-          <ChevronLeft className="h-5 w-5" />
-        </button>
-        <div className="text-center">
-          <p className="font-display text-lg font-bold text-content">
-            {formatMonthLabel(month)}
-          </p>
-          {isCurrent && <p className="text-xs text-content-muted">This month</p>}
-        </div>
-        <button onClick={() => setMonth(shiftMonth(month, 1))} aria-label="Next month" className={navButton}>
-          <ChevronRight className="h-5 w-5" />
-        </button>
-      </div>
+      <MonthNav month={month} onChange={setMonth} />
 
       {canCopy && (
         <Button variant="secondary" fullWidth onClick={copyPrevious}>
@@ -173,20 +199,38 @@ export function Budget() {
             compact
           />
         )}
-        <div className="mt-5 flex items-end gap-2 border-t border-border/70 pt-5">
-          <div className="flex-1">
-            <Input
-              {...amountProps}
-              aria-label="Monthly budget amount"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-            />
-          </div>
-          <Button onClick={saveOverall}>{overallRow ? 'Update' : 'Set budget'}</Button>
-          {overallRow && (
-            <Button variant="ghost" size="icon" onClick={() => remove('')} aria-label="Remove monthly budget">
-              <Trash2 className="h-5 w-5" />
+        <div className="mt-5 border-t border-border/70 pt-5">
+          <div className="flex items-end gap-2">
+            <div className="flex-1">
+              <Input
+                {...amountProps}
+                aria-label="Monthly budget amount"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+              />
+            </div>
+            <Button onClick={saveOverall}>
+              {overall.amount > 0 ? 'Update' : 'Set budget'}
             </Button>
+            {overall.amount > 0 && (
+              <Button variant="ghost" size="icon" onClick={removeOverall} aria-label="Remove monthly budget">
+                <Trash2 className="h-5 w-5" />
+              </Button>
+            )}
+          </div>
+          <label className="mt-3 flex cursor-pointer items-center gap-2.5 text-sm text-content">
+            <input
+              type="checkbox"
+              checked={everyMonth}
+              onChange={(e) => setEveryMonth(e.target.checked)}
+              className="h-4.5 w-4.5 rounded border-border accent-brand-700"
+            />
+            Use this budget every month
+          </label>
+          {!everyMonth && (
+            <p className="mt-1 pl-7 text-xs text-content-muted">
+              Applies to {formatMonthLabel(month)} only.
+            </p>
           )}
         </div>
       </Card>

@@ -5,7 +5,13 @@ import { db } from '@/db/database';
 import { Button } from '@/components/ui/Button';
 import { useSettings } from '@/hooks/useSettings';
 import { useToast } from '@/context/ToastContext';
-import { backupIsDue, saveBackup, snoozeUntil, BACKUP_SNOOZE_DAYS } from '@/lib/backup';
+import {
+  backupIsDue,
+  backupMessage,
+  saveBackup,
+  snoozeUntil,
+  BACKUP_SNOOZE_DAYS,
+} from '@/lib/backup';
 
 /**
  * Data lives only in this browser, so losing the device (or clearing site
@@ -27,8 +33,8 @@ export function BackupReminder() {
   const backUp = async () => {
     setBusy(true);
     try {
-      await saveBackup();
-      toast('Backup saved to your downloads', 'success');
+      const message = backupMessage(await saveBackup());
+      if (message) toast(message, 'success');
     } catch {
       toast('Could not save the backup. Try again.', 'error');
     } finally {

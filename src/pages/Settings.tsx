@@ -26,7 +26,7 @@ import { useSettings } from '@/hooks/useSettings';
 import { useToast } from '@/context/ToastContext';
 import { db } from '@/db/database';
 import { importData, clearAllData, validateBackup } from '@/db/repository';
-import { saveBackup } from '@/lib/backup';
+import { backupMessage, saveBackup } from '@/lib/backup';
 import { transactionsToCSV } from '@/lib/csv';
 import { downloadCSV, readFileAsText } from '@/lib/download';
 import { isStoragePersistent, requestPersistentStorage } from '@/lib/storage';
@@ -144,8 +144,8 @@ export function Settings() {
 
   const handleExport = async () => {
     try {
-      await saveBackup();
-      toast('Backup saved to your downloads', 'success');
+      const message = backupMessage(await saveBackup());
+      if (message) toast(message, 'success');
     } catch {
       toast('Could not save the backup. Try again.', 'error');
     }
@@ -310,7 +310,7 @@ export function Settings() {
         />
         <div className="space-y-3">
           <Button fullWidth onClick={handleExport}>
-            <Download className="h-4.5 w-4.5" /> Save a backup file
+            <Download className="h-4.5 w-4.5" /> Back up now
           </Button>
           <Button variant="secondary" fullWidth onClick={() => fileRef.current?.click()}>
             <Upload className="h-4.5 w-4.5" /> Restore from a backup file

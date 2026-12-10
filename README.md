@@ -15,16 +15,19 @@ your device in IndexedDB.
 - **Dashboard** — balance, this month's money in and out, budget progress,
   expense-by-category doughnut, 6-month trend and latest transactions.
 - **Transactions** — add / edit / delete with type, amount, currency, category,
-  description and date. Search and filter by type & category.
+  description and date. Browse month by month or all time; search (across every
+  month) and filter by type & category.
 - **Repeating transactions** — mark an entry as weekly, monthly or yearly and
   it is recorded on each due date. Pause, resume or remove rules any time.
 - **Categories** — full CRUD with custom icons & colors. Sensible defaults are
   seeded on first launch.
-- **Budgets** — an overall monthly limit plus limits per category, a toast when
-  an expense crosses 80% or 100%, and one-tap copy from the previous month.
+- **Budgets** — an overall monthly limit that can repeat every month, limits
+  per category, a toast when an expense crosses 80% or 100%, and one-tap copy
+  from the previous month.
 - **Reports** — daily / weekly / monthly / yearly breakdowns with category
   analysis, income-vs-expense comparison and savings analysis.
-- **Backup & export** — JSON backups, restore by merging or replacing, CSV
+- **Backup & export** — JSON backups (sent through the phone's share sheet
+  where available, downloaded otherwise), restore by merging or replacing, CSV
   export for spreadsheets, a monthly backup reminder, and a request for
   persistent browser storage.
 - **PWA** — installable, works fully offline, auto-updating service worker,
@@ -130,8 +133,8 @@ no number changes. `src/db/migration.test.ts` covers this.
 
 ## 🔐 Data & Privacy
 
-Everything is stored locally via IndexedDB. Use **Settings → Save a backup
-file** to create a JSON backup, and **Restore from a backup file** to bring it
+Everything is stored locally via IndexedDB. Use **Settings → Back up now** to
+create a JSON backup, and **Restore from a backup file** to bring it
 back on any device/browser, either merged into what is there or replacing it.
 **Clear all data** wipes everything and restores the factory defaults.
 

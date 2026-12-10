@@ -10,6 +10,7 @@ import {
   endOfYear,
   eachMonthOfInterval,
   subMonths,
+  addMonths,
   subDays,
   parseISO,
   isWithinInterval,
@@ -29,6 +30,11 @@ export function yesterdayISO(): string {
 /** Current month key, e.g. "2026-06". */
 export function currentMonthKey(): string {
   return format(new Date(), 'yyyy-MM');
+}
+
+/** Month key `delta` months away, e.g. shiftMonth('2026-12', 1) -> '2027-01'. */
+export function shiftMonth(month: string, delta: number): string {
+  return format(addMonths(parseISO(`${month}-01`), delta), 'yyyy-MM');
 }
 
 export function monthKey(date: Date | string): string {

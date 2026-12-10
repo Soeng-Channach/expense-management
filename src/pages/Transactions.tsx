@@ -4,6 +4,8 @@ import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { Dropdown } from '@/components/ui/Dropdown';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { MonthNav } from '@/components/ui/MonthNav';
+import { currentMonthKey } from '@/lib/date';
 import { TransactionList } from '@/components/transactions/TransactionList';
 import { useTransactions } from '@/hooks/useTransactions';
 import { useCategories } from '@/hooks/useCategories';
@@ -19,11 +21,21 @@ export function Transactions() {
   const [category, setCategory] = useState('');
   const [search, setSearch] = useState('');
 
-  const { transactions } = useTransactions({
+  const [month, setMonth] = useState(currentMonthKey());
+  const [allTime, setAllTime] = useState(false);
+
+  const { transactions: matching } = useTransactions({
     type,
     category: category || undefined,
     search,
   });
+  // A search looks through every month: nobody remembers which month it was.
+  const searching = search.trim() !== '';
+  const everything = allTime || searching;
+  const transactions = useMemo(
+    () => (everything ? matching : matching.filter((t) => t.date.startsWith(month))),
+    [matching, everything, month]
+  );
   const { categories, lookup } = useCategories();
   const { currency, normalize } = useMoney();
 
@@ -67,6 +79,24 @@ export function Transactions() {
 
   return (
     <div className="space-y-4">
+      <MonthNav
+        month={month}
+        onChange={setMonth}
+        label={searching ? 'Search results' : allTime ? 'All time' : undefined}
+        hint={
+          searching ? (
+            'From every month'
+          ) : (
+            <button
+              onClick={() => setAllTime((v) => !v)}
+              className="rounded font-medium text-brand-700 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 dark:text-brand-300"
+            >
+              {allTime ? 'Show one month' : 'Show all time'}
+            </button>
+          )
+        }
+      />
+
       {/* Filters */}
       <Card className="space-y-3" padded>
         <Input
@@ -118,11 +148,17 @@ export function Transactions() {
           lookup={lookup}
           currency={currency}
           grouped
-          emptyTitle={search || category || type !== 'all' ? 'Nothing matches' : 'No transactions yet'}
+          emptyTitle={
+            search || category || type !== 'all'
+              ? 'Nothing matches'
+              : everything
+                ? 'No transactions yet'
+                : 'Nothing recorded this month'
+          }
           emptyDescription={
             search || category || type !== 'all'
               ? 'Clear the search or pick a different filter.'
-              : 'Tap the + button to record your first transaction.'
+              : 'Tap the + button to record a transaction.'
           }
         />
       </Card>

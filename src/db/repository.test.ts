@@ -7,6 +7,7 @@ import {
   addCategory,
   setBudget,
   copyBudgets,
+  setDefaultBudget,
   addRecurring,
   processRecurring,
   setRecurringActive,
@@ -17,6 +18,7 @@ import {
   clearAllData,
 } from './repository';
 import { budgetAlertsFor } from './alerts';
+import { computeBudgets } from '@/lib/budget';
 
 // Each test starts from a freshly seeded database.
 beforeEach(async () => {
@@ -424,5 +426,38 @@ describe('budget alerts', () => {
     expect(await spend(5)).toEqual([]); // still between 80% and 100%
     expect(await spend(20, 'Transport')).toEqual(['overall:over']);
     expect(await spend(1)).toEqual([]); // already over: no repeat
+  });
+});
+
+describe('every-month budget', () => {
+  it('applies to months without their own budget and yields to ones that have it', async () => {
+    await setBudget('2026-06', 500, 'USD');
+    await setDefaultBudget(800, 'USD');
+    const settings = (await db.settings.get(1))!;
+    const budgetFor = async (month: string) =>
+      computeBudgets({
+        month,
+        budgets: await db.budgets.toArray(),
+        transactions: [],
+        settings,
+        rates: { USD: 1, KHR: 4100 },
+      }).overall.amount;
+
+    expect(await budgetFor('2026-06')).toBe(500);
+    expect(await budgetFor('2026-07')).toBe(800);
+    expect(await budgetFor('2027-01')).toBe(800);
+  });
+
+  it('replaces the month amount when saved from that month, and can be cleared', async () => {
+    await setBudget('2026-06', 500, 'USD');
+    await setBudget('2026-06', 100, 'USD', 'Food');
+    await setDefaultBudget(800, 'USD', '2026-06');
+
+    const rows = await db.budgets.toArray();
+    expect(rows.map((b) => b.category)).toEqual(['Food']); // category limit untouched
+    expect((await db.settings.get(1))?.defaultBudget).toBe(800);
+
+    await setDefaultBudget(null, 'USD');
+    expect((await db.settings.get(1))?.defaultBudget).toBeUndefined();
   });
 });
