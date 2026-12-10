@@ -15,7 +15,7 @@ currency or an exchange rate never rewrites stored amounts.
 
 ### TC-CUR-01 — Default display currency
 - **Steps:** Fresh install (clear all data) → open Settings.
-- **Expected:** Display currency shows **USD**; rates show `4100` (KHR) and `1370` (KRW).
+- **Expected:** Display currency shows **USD**; the KHR rate shows `4100`. Only USD and KHR are offered.
 
 ### TC-CUR-02 — Enter a transaction in another currency
 - **Steps:** + → pick **KHR** above the amount → enter **41000** → Add transaction.
@@ -23,12 +23,12 @@ currency or an exchange rate never rewrites stored amounts.
   The KHR amount field accepts whole numbers only (no cents).
 
 ### TC-CUR-03 — Totals mix currencies
-- **Preconditions:** Income **3000 USD**, expense **410000 KHR**, expense **137000 KRW**.
+- **Preconditions:** Income **3000 USD**, expense **410000 KHR**, expense **100 USD**.
 - **Expected:** Dashboard balance is **$2,800.00**; money out this month is **$200.00**.
 
 ### TC-CUR-04 — Switching display currency rewrites nothing
-- **Steps:** With TC-CUR-03 data, Settings → Display currency → **KRW**, then back to **USD**.
-- **Expected:** In KRW the balance reads **₩3,836,000**. Back in USD it is exactly
+- **Steps:** With TC-CUR-03 data, Settings → Display currency → **KHR**, then back to **USD**.
+- **Expected:** In KHR the balance reads **៛11,480,000**. Back in USD it is exactly
   **$2,800.00** again, and every row still shows its original amount and currency.
 
 ### TC-CUR-05 — Editing a rate updates totals, not entries
@@ -41,12 +41,12 @@ currency or an exchange rate never rewrites stored amounts.
 - **Expected:** The field snaps back to the previous rate; nothing is saved.
 
 ### TC-CUR-07 — Last currency is remembered
-- **Steps:** Add a KRW transaction → open + again.
-- **Expected:** The form opens with **KRW** preselected.
+- **Steps:** Add a KHR transaction → open + again.
+- **Expected:** The form opens with **KHR** preselected.
 
 ### TC-CUR-08 — Riel symbol and decimals
-- **Expected:** Riel amounts render as **៛** with no decimals; won as **₩** with no
-  decimals; dollars with two.
+- **Expected:** Riel amounts render as **៛** with no decimals; dollars as a plain **$**
+  (never **US$**) with two.
 
 ### TC-CUR-09 — Upgrade from 1.0
 - **Preconditions:** A device with 1.0 data kept in KHR.

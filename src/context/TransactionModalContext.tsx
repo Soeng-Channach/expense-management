@@ -14,6 +14,8 @@ import {
   type RepeatChoice,
 } from '@/components/transactions/TransactionForm';
 import { useSettings } from '@/hooks/useSettings';
+import { useToast } from './ToastContext';
+import { deleteTransaction } from '@/db/repository';
 import type { Transaction, TransactionType } from '@/types';
 
 interface TransactionModalContextValue {
@@ -27,6 +29,8 @@ const TransactionModalContext =
 
 export function TransactionModalProvider({ children }: { children: ReactNode }) {
   const { settings } = useSettings();
+  const { toast } = useToast();
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Transaction | null>(null);
   const [defaultType, setDefaultType] = useState<TransactionType>('expense');
@@ -44,10 +48,23 @@ export function TransactionModalProvider({ children }: { children: ReactNode }) 
 
   const openEdit = useCallback((transaction: Transaction) => {
     setEditing(transaction);
+    setConfirmingDelete(false);
     setOpen(true);
   }, []);
 
   const close = useCallback(() => setOpen(false), []);
+
+  // Two taps to delete: the first arms the button, the second deletes.
+  const handleDelete = async () => {
+    if (editing?.id == null) return;
+    if (!confirmingDelete) {
+      setConfirmingDelete(true);
+      return;
+    }
+    await deleteTransaction(editing.id);
+    toast('Transaction deleted', 'success');
+    close();
+  };
 
   const value = useMemo(
     () => ({ openAdd, openEdit, close }),
@@ -63,9 +80,20 @@ export function TransactionModalProvider({ children }: { children: ReactNode }) 
         title={editing ? 'Edit transaction' : 'New transaction'}
         footer={
           <div className="flex gap-3">
-            <Button variant="secondary" fullWidth onClick={close} type="button">
-              Cancel
-            </Button>
+            {editing ? (
+              <Button
+                variant={confirmingDelete ? 'danger' : 'secondary'}
+                fullWidth
+                onClick={handleDelete}
+                type="button"
+              >
+                {confirmingDelete ? 'Tap again to delete' : 'Delete'}
+              </Button>
+            ) : (
+              <Button variant="secondary" fullWidth onClick={close} type="button">
+                Cancel
+              </Button>
+            )}
             <Button type="submit" form={TRANSACTION_FORM_ID} fullWidth>
               {editing ? 'Save changes' : 'Add transaction'}
             </Button>

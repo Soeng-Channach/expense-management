@@ -85,6 +85,24 @@ describe('formatCurrency', () => {
     expect(formatCurrency(41000, 'KHR')).not.toContain('KHR');
   });
 
+  it('prints a plain $ even where the locale would say US$', () => {
+    const original = Intl.NumberFormat;
+    // Force a locale that renders USD as "US$" (as many phones outside the US do).
+    const forced = function (_l: unknown, o?: Intl.NumberFormatOptions) {
+      return new original('en-CA', o);
+    } as unknown as typeof Intl.NumberFormat;
+    Intl.NumberFormat = forced;
+    try {
+      expect(new original('en-CA', { style: 'currency', currency: 'USD' }).format(5)).toContain('US$');
+      expect(formatCurrency(1234.5, 'USD')).toBe('$1,234.50');
+      expect(formatCurrency(1500, 'USD', { compact: true })).not.toContain('US');
+      expect(formatCurrency(41000, 'KHR')).toBe('៛41,000');
+      expect(formatCurrency(-13700, 'KRW')).toBe('−₩13,700');
+    } finally {
+      Intl.NumberFormat = original;
+    }
+  });
+
   it('marks negative amounts so a deficit never reads as a surplus', () => {
     expect(formatCurrency(-25, 'USD').startsWith('−')).toBe(true);
     expect(formatCurrency(-0.001, 'USD').startsWith('−')).toBe(false);

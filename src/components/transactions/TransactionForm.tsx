@@ -1,19 +1,25 @@
 import { useEffect, useMemo } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useForm, Controller } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Input } from '@/components/ui/Input';
 import { Dropdown } from '@/components/ui/Dropdown';
+import { CategoryPicker } from './CategoryPicker';
 import { useCategories } from '@/hooks/useCategories';
 import { useToast } from '@/context/ToastContext';
 import { currencySymbol } from '@/lib/format';
-import { CURRENCIES, currencyDecimals, roundMoney } from '@/lib/currency';
+import { currencyChoices, currencyDecimals, isOffered, roundMoney } from '@/lib/currency';
 import { FREQUENCY_LABEL } from '@/lib/recurring';
-import { getLastCurrency, setLastCurrency, requestPersistentStorage } from '@/lib/storage';
-import { getIcon } from '@/lib/icons';
+import {
+  getLastCurrency,
+  setLastCurrency,
+  getLastCategory,
+  setLastCategory,
+  requestPersistentStorage,
+} from '@/lib/storage';
 import { descriptionSuggestions } from '@/lib/suggestions';
 import { db } from '@/db/database';
-import { todayISO } from '@/lib/date';
+import { todayISO, yesterdayISO } from '@/lib/date';
 import { cn } from '@/lib/cn';
 import { addTransaction, updateTransaction, addRecurring } from '@/db/repository';
 import { budgetAlertsFor, budgetAlertMessage } from '@/db/alerts';
@@ -42,8 +48,6 @@ interface TransactionFormProps {
   onSuccess: () => void;
 }
 
-const CURRENCY_OPTIONS = CURRENCIES.map((c) => ({ value: c.code, label: c.code }));
-
 const REPEAT_OPTIONS: { value: RepeatChoice; label: string }[] = [
   { value: 'none', label: 'Does not repeat' },
   { value: 'weekly', label: FREQUENCY_LABEL.weekly },
@@ -51,9 +55,19 @@ const REPEAT_OPTIONS: { value: RepeatChoice; label: string }[] = [
   { value: 'yearly', label: FREQUENCY_LABEL.yearly },
 ];
 
+const chipClass = (active: boolean) =>
+  cn(
+    'shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors',
+    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40',
+    active
+      ? 'border-brand-800 bg-brand-800 text-white dark:border-brand-400 dark:bg-brand-400 dark:text-brand-950'
+      : 'border-border bg-surface text-content-muted hover:border-brand-400 hover:text-content'
+  );
+
 function initialCurrency(fallback: string): string {
   const last = getLastCurrency();
-  return last && CURRENCIES.some((c) => c.code === last) ? last : fallback;
+  if (last && isOffered(last)) return last;
+  return isOffered(fallback) ? fallback : 'USD';
 }
 
 export function TransactionForm({
@@ -69,7 +83,6 @@ export function TransactionForm({
 
   const {
     register,
-    control,
     handleSubmit,
     watch,
     setValue,
@@ -91,25 +104,9 @@ export function TransactionForm({
   const selectedCategory = watch('category');
   const repeat = watch('repeat');
   const description = watch('description');
+  const date = watch('date');
   const options = byType[type];
   const decimals = currencyDecimals(selectedCurrency);
-
-  const categoryOptions = options.map((c) => {
-    const Icon = getIcon(c.icon);
-    const color = c.color ?? '#94a3b8';
-    return {
-      value: c.name,
-      label: c.name,
-      leading: (
-        <span
-          className="flex h-6 w-6 items-center justify-center rounded-full"
-          style={{ backgroundColor: `${color}1f`, color }}
-        >
-          <Icon className="h-3.5 w-3.5" />
-        </span>
-      ),
-    };
-  });
 
   // One-tap descriptions: the user's own most-used ones, then starters.
   const history = useLiveQuery(
@@ -129,7 +126,13 @@ export function TransactionForm({
   useEffect(() => {
     if (!options.length) return;
     const exists = options.some((c) => c.name === selectedCategory);
-    if (!exists) setValue('category', options[0].name);
+    if (exists) return;
+    // Start from the category used last time; it is usually the right one.
+    const last = getLastCategory(type);
+    setValue(
+      'category',
+      options.some((c) => c.name === last) ? (last as string) : options[0].name
+    );
   }, [type, options, selectedCategory, setValue]);
 
   const onSubmit = async (values: FormValues) => {
@@ -155,6 +158,7 @@ export function TransactionForm({
           toast(`Added. Repeats ${FREQUENCY_LABEL[values.repeat].toLowerCase()}`, 'success');
         }
         setLastCurrency(values.currency);
+        setLastCategory(values.type, values.category);
         void requestPersistentStorage();
         if (payload.type === 'expense') {
           for (const alert of await budgetAlertsFor(payload)) {
@@ -194,7 +198,10 @@ export function TransactionForm({
             ariaLabel="Currency"
             value={selectedCurrency}
             onChange={(v) => setValue('currency', v)}
-            options={CURRENCY_OPTIONS}
+            options={currencyChoices(transaction?.currency).map((c) => ({
+              value: c.code,
+              label: c.code,
+            }))}
           />
         </div>
         <Input
@@ -219,20 +226,10 @@ export function TransactionForm({
         />
       </div>
 
-      <Controller
-        control={control}
-        name="category"
-        rules={{ required: 'Pick a category' }}
-        render={({ field }) => (
-          <Dropdown
-            label="Category"
-            value={field.value}
-            onChange={field.onChange}
-            options={categoryOptions}
-            error={errors.category?.message}
-            placeholder="Select a category"
-          />
-        )}
+      <CategoryPicker
+        categories={options}
+        value={selectedCategory}
+        onChange={(name) => setValue('category', name, { shouldDirty: true })}
       />
 
       <div>
@@ -258,13 +255,7 @@ export function TransactionForm({
                   onClick={() =>
                     setValue('description', active ? '' : text, { shouldDirty: true })
                   }
-                  className={cn(
-                    'shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors',
-                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40',
-                    active
-                      ? 'border-brand-800 bg-brand-800 text-white dark:border-brand-400 dark:bg-brand-400 dark:text-brand-950'
-                      : 'border-border bg-surface text-content-muted hover:border-brand-400 hover:text-content'
-                  )}
+                  className={chipClass(active)}
                 >
                   {text}
                 </button>
@@ -274,22 +265,44 @@ export function TransactionForm({
         )}
       </div>
 
-      <div className={isEdit ? undefined : 'grid grid-cols-2 gap-3'}>
-        <Input
-          label={repeat === 'none' ? 'Date' : 'Starts on'}
-          type="date"
-          max={todayISO()}
-          error={errors.date?.message}
-          {...register('date', { required: 'Pick a date' })}
-        />
-        {!isEdit && (
-          <Dropdown
-            label="Repeat"
-            value={repeat}
-            onChange={(v) => setValue('repeat', v as RepeatChoice)}
-            options={REPEAT_OPTIONS}
+      <div>
+        <div className="mb-1.5 flex items-center justify-between gap-3">
+          <label htmlFor="date" className="text-sm font-medium text-content-muted">
+            {repeat === 'none' ? 'Date' : 'Starts on'}
+          </label>
+          <div className="flex gap-2">
+            {[
+              { label: 'Today', value: todayISO() },
+              { label: 'Yesterday', value: yesterdayISO() },
+            ].map((day) => (
+              <button
+                key={day.label}
+                type="button"
+                aria-pressed={date === day.value}
+                onClick={() => setValue('date', day.value, { shouldDirty: true })}
+                className={chipClass(date === day.value)}
+              >
+                {day.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className={isEdit ? undefined : 'grid grid-cols-2 gap-3'}>
+          <Input
+            id="date"
+            type="date"
+            max={todayISO()}
+            error={errors.date?.message}
+            {...register('date', { required: 'Pick a date' })}
           />
-        )}
+          {!isEdit && (
+            <Dropdown
+              value={repeat}
+              onChange={(v) => setValue('repeat', v as RepeatChoice)}
+              options={REPEAT_OPTIONS}
+            />
+          )}
+        </div>
       </div>
 
       {/* Hidden submit allows Enter-to-submit; the visible button lives in the modal footer. */}

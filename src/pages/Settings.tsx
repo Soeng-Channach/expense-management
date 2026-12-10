@@ -20,7 +20,7 @@ import { Dropdown } from '@/components/ui/Dropdown';
 import { Modal } from '@/components/ui/Modal';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { currencySymbol } from '@/lib/format';
-import { CURRENCIES, currencyName, resolveRates } from '@/lib/currency';
+import { CURRENCIES, currencyChoices, currencyName, resolveRates } from '@/lib/currency';
 import { useTheme } from '@/context/ThemeContext';
 import { useSettings } from '@/hooks/useSettings';
 import { useToast } from '@/context/ToastContext';
@@ -33,19 +33,20 @@ import { isStoragePersistent, requestPersistentStorage } from '@/lib/storage';
 import { cn } from '@/lib/cn';
 import type { BackupFile } from '@/types';
 
-const currencyOptions = CURRENCIES.map((c) => {
-  const symbol = currencySymbol(c.code);
-  return {
-    value: c.code,
-    label: c.code,
-    description: c.name,
-    leading: (
-      <span className="flex h-7 min-w-7 items-center justify-center rounded-lg bg-surface-muted px-1.5 text-sm font-semibold text-content">
-        {symbol === c.code ? <Coins className="h-4 w-4 text-content-muted" /> : symbol}
-      </span>
-    ),
-  };
-});
+const currencyOptions = (current: string) =>
+  currencyChoices(current).map((c) => {
+    const symbol = currencySymbol(c.code);
+    return {
+      value: c.code,
+      label: c.code,
+      description: c.name,
+      leading: (
+        <span className="flex h-7 min-w-7 items-center justify-center rounded-lg bg-surface-muted px-1.5 text-sm font-semibold text-content">
+          {symbol === c.code ? <Coins className="h-4 w-4 text-content-muted" /> : symbol}
+        </span>
+      ),
+    };
+  });
 
 interface ToggleProps {
   checked: boolean;
@@ -255,7 +256,7 @@ export function Settings() {
                 update({ currency: next });
                 toast(`Totals now shown in ${next}`, 'success');
               }}
-              options={currencyOptions}
+              options={currencyOptions(settings.currency)}
               menuClassName="right-0 w-64"
             />
           </div>

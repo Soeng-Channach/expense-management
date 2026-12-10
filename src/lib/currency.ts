@@ -7,12 +7,34 @@ export interface CurrencyInfo {
   decimals: number;
 }
 
-/** Currencies offered in the app. */
+/** Currencies offered when entering amounts and as the display currency. */
 export const CURRENCIES: CurrencyInfo[] = [
   { code: 'USD', name: 'US Dollar', decimals: 2 },
   { code: 'KHR', name: 'Cambodian Riel', decimals: 0 },
+];
+
+/**
+ * No longer offered, but still understood so records entered in them keep
+ * their amounts, formatting and conversion.
+ */
+const RETIRED_CURRENCIES: CurrencyInfo[] = [
   { code: 'KRW', name: 'South Korean Won', decimals: 0 },
 ];
+
+const KNOWN_CURRENCIES = [...CURRENCIES, ...RETIRED_CURRENCIES];
+
+export function isOffered(code: string): boolean {
+  return CURRENCIES.some((c) => c.code === code);
+}
+
+/**
+ * The offered currencies, plus `current` when it is a retired one, so an
+ * existing record or setting is shown as it is instead of silently changed.
+ */
+export function currencyChoices(current?: string): CurrencyInfo[] {
+  const extra = KNOWN_CURRENCIES.find((c) => c.code === current && !isOffered(c.code));
+  return extra ? [...CURRENCIES, extra] : CURRENCIES;
+}
 
 /**
  * Approximate units per 1 USD. The app is offline-first and never fetches live
@@ -46,11 +68,11 @@ export function defaultRate(from: string, to: string, rates: Rates = RATE_PER_US
 }
 
 export function currencyName(code: string): string {
-  return CURRENCIES.find((c) => c.code === code)?.name ?? code;
+  return KNOWN_CURRENCIES.find((c) => c.code === code)?.name ?? code;
 }
 
 export function currencyDecimals(code: string): number {
-  return CURRENCIES.find((c) => c.code === code)?.decimals ?? 2;
+  return KNOWN_CURRENCIES.find((c) => c.code === code)?.decimals ?? 2;
 }
 
 /**

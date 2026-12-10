@@ -10,6 +10,7 @@ import {
   endOfYear,
   eachMonthOfInterval,
   subMonths,
+  subDays,
   parseISO,
   isWithinInterval,
 } from 'date-fns';
@@ -18,6 +19,11 @@ import type { ReportPeriod } from '@/types';
 /** Today as an ISO date string (yyyy-MM-dd), used as the form default. */
 export function todayISO(): string {
   return format(new Date(), 'yyyy-MM-dd');
+}
+
+/** Yesterday as an ISO date string (yyyy-MM-dd). */
+export function yesterdayISO(): string {
+  return format(subDays(new Date(), 1), 'yyyy-MM-dd');
 }
 
 /** Current month key, e.g. "2026-06". */

@@ -45,3 +45,22 @@ export function setLastCurrency(code: string): void {
     // Private mode / storage disabled: not worth surfacing.
   }
 }
+
+const lastCategoryKey = (type: string) => `te-last-category-${type}`;
+
+/** Category picked for the previous entry of this type. */
+export function getLastCategory(type: string): string | null {
+  try {
+    return localStorage.getItem(lastCategoryKey(type));
+  } catch {
+    return null;
+  }
+}
+
+export function setLastCategory(type: string, name: string): void {
+  try {
+    localStorage.setItem(lastCategoryKey(type), name);
+  } catch {
+    // Private mode / storage disabled: not worth surfacing.
+  }
+}

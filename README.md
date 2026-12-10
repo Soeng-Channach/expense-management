@@ -9,7 +9,7 @@ your device in IndexedDB.
 ## ✨ Features
 
 - **Multi-currency** — every transaction keeps the currency it was entered in
-  (USD, KHR, KRW). Totals, charts and budgets are converted to a display
+  (USD or KHR). Totals, charts and budgets are converted to a display
   currency at view time using rates you edit in Settings, so switching currency
   never rewrites or rounds your records.
 - **Dashboard** — balance, this month's money in and out, budget progress,
@@ -122,7 +122,7 @@ no number changes. `src/db/migration.test.ts` covers this.
 ### Money
 
 - Amounts are stored in their own currency and rounded to that currency's unit
-  when saved (cents for USD, whole units for KHR and KRW).
+  when saved (cents for USD, whole riel for KHR).
 - `settings.rates` holds units per 1 USD. `useMoney()` converts to the display
   currency for totals; stored records are never modified by a conversion.
 - Past months are converted at today's rates, so historic totals shift slightly

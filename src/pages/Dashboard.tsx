@@ -98,7 +98,7 @@ export function Dashboard() {
           <EmptyState
             icon={PieChart}
             title="Nothing recorded yet"
-            description="Record what you spend and earn, in dollars, riel or won. Your totals and charts build from there."
+            description="Record what you spend and earn, in dollars or riel. Your totals and charts build from there."
             action={
               <Button onClick={() => openAdd()}>
                 <Plus className="h-4 w-4" /> Add your first transaction

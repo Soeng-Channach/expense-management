@@ -15,17 +15,23 @@ export function formatCurrency(
   };
   let formatted: string;
   try {
+    // Built from parts so the symbol is ours on every device: some locales
+    // would otherwise print "US$" or the bare code "KHR".
     formatted = new Intl.NumberFormat(undefined, {
       style: 'currency',
       currency,
+      currencyDisplay: 'narrowSymbol',
       ...fractionDigits,
-    }).format(Math.abs(amount));
-    const symbol = SYMBOL_OVERRIDES[currency];
-    if (symbol) {
-      // "KHR 12,345" -> "៛12,345"; suffix locales keep their own spacing.
-      formatted = formatted.startsWith(currency)
-        ? symbol + formatted.slice(currency.length).trimStart()
-        : formatted.replace(currency, symbol);
+    })
+      .formatToParts(Math.abs(amount))
+      .map((part) =>
+        part.type === 'currency' ? (SYMBOLS[currency] ?? part.value) : part.value
+      )
+      .join('');
+    // "៛ 12,345" -> "៛12,345" when the locale put a space after a leading symbol.
+    const symbol = SYMBOLS[currency];
+    if (symbol && formatted.startsWith(symbol)) {
+      formatted = symbol + formatted.slice(symbol.length).trimStart();
     }
   } catch {
     // Unknown/empty currency code — fall back to a plain formatted number.
@@ -48,21 +54,21 @@ export function formatPercent(value: number, fractionDigits = 0): string {
   return `${value.toFixed(fractionDigits)}%`;
 }
 
-/**
- * Symbols for currencies where the JS `Intl` engine returns the ISO code
- * instead of the local symbol (e.g. Khmer Riel).
- */
-const SYMBOL_OVERRIDES: Record<string, string> = {
+/** Symbols shown for the app's currencies, the same on every device. */
+const SYMBOLS: Record<string, string> = {
+  USD: '$',
   KHR: '៛',
+  KRW: '₩',
 };
 
 /** Returns the currency symbol for a code (best-effort, falls back to code). */
 export function currencySymbol(currency = 'USD'): string {
-  if (SYMBOL_OVERRIDES[currency]) return SYMBOL_OVERRIDES[currency];
+  if (SYMBOLS[currency]) return SYMBOLS[currency];
   try {
     const parts = new Intl.NumberFormat(undefined, {
       style: 'currency',
       currency,
+      currencyDisplay: 'narrowSymbol',
     }).formatToParts(0);
     return parts.find((p) => p.type === 'currency')?.value ?? currency;
   } catch {
