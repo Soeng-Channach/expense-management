@@ -46,6 +46,15 @@ export function formatCurrency(
   return formatted;
 }
 
+/**
+ * For tight spots such as summary strips: the exact amount while it fits
+ * ("$198.75"), and a shortened one only for large figures ("$12.3K").
+ * Small amounts are never rounded, so they always match the rest of the page.
+ */
+export function formatCurrencyShort(amount: number, currency = 'USD'): string {
+  return formatCurrency(amount, currency, { compact: Math.abs(amount) >= 10000 });
+}
+
 export function formatNumber(value: number): string {
   return new Intl.NumberFormat().format(value);
 }

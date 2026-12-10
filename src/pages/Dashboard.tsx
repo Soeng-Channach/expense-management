@@ -17,7 +17,7 @@ import { useRecentTransactions } from '@/hooks/useTransactions';
 import { useCategories } from '@/hooks/useCategories';
 import { useMoney } from '@/hooks/useMoney';
 import { useTransactionModal } from '@/context/TransactionModalContext';
-import { formatCurrency, formatPercent } from '@/lib/format';
+import { formatCurrency, formatCurrencyShort, formatPercent } from '@/lib/format';
 
 const cardLink =
   'flex items-center rounded-lg text-sm font-semibold text-brand-700 hover:text-brand-900 dark:text-brand-300 dark:hover:text-brand-200';
@@ -111,9 +111,9 @@ export function Dashboard() {
           {/* All-time figures: one strip, not three boxes */}
           <dl className="card grid grid-cols-3 divide-x divide-border/70">
             {[
-              { label: 'Earned in total', value: formatCurrency(stats.totalIncome, currency, { compact: true }), cls: 'text-income' },
-              { label: 'Spent in total', value: formatCurrency(stats.totalExpense, currency, { compact: true }), cls: 'text-content' },
-              { label: 'Kept this month', value: formatCurrency(stats.monthlySavings, currency, { compact: true }), cls: stats.monthlySavings < 0 ? 'text-expense' : 'text-content' },
+              { label: 'Total earned', value: formatCurrencyShort(stats.totalIncome, currency), cls: 'text-income' },
+              { label: 'Total spent', value: formatCurrencyShort(stats.totalExpense, currency), cls: 'text-content' },
+              { label: 'Left this month', value: formatCurrencyShort(stats.monthlySavings, currency), cls: stats.monthlySavings < 0 ? 'text-expense' : 'text-content' },
             ].map((item) => (
               <div key={item.label} className="px-3 py-4 text-center sm:px-5 sm:text-left">
                 <dt className="text-xs text-content-muted sm:text-sm">{item.label}</dt>

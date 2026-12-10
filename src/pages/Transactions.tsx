@@ -11,7 +11,7 @@ import { useTransactions } from '@/hooks/useTransactions';
 import { useCategories } from '@/hooks/useCategories';
 import { useMoney } from '@/hooks/useMoney';
 import { summarize } from '@/lib/analytics';
-import { formatCurrency } from '@/lib/format';
+import { formatCurrencyShort } from '@/lib/format';
 import type { TransactionType } from '@/types';
 
 type TypeFilter = TransactionType | 'all';
@@ -135,7 +135,7 @@ export function Transactions() {
           <div key={item.label} className="px-3 py-3 text-center">
             <dt className="text-xs text-content-muted">{item.label}</dt>
             <dd className={`figure mt-0.5 text-base ${item.cls}`}>
-              {formatCurrency(item.value, currency, { compact: true })}
+              {formatCurrencyShort(item.value, currency)}
             </dd>
           </div>
         ))}

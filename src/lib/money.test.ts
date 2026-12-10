@@ -7,7 +7,7 @@ import {
   RATE_PER_USD,
 } from './currency';
 import { summarize } from './analytics';
-import { formatCurrency } from './format';
+import { formatCurrency, formatCurrencyShort } from './format';
 
 const digits = (s: string) => s.replace(/\D/g, '');
 
@@ -106,5 +106,18 @@ describe('formatCurrency', () => {
   it('marks negative amounts so a deficit never reads as a surplus', () => {
     expect(formatCurrency(-25, 'USD').startsWith('−')).toBe(true);
     expect(formatCurrency(-0.001, 'USD').startsWith('−')).toBe(false);
+  });
+});
+
+describe('formatCurrencyShort', () => {
+  it('never rounds everyday amounts', () => {
+    expect(digits(formatCurrencyShort(1.25, 'USD'))).toBe('125');
+    expect(digits(formatCurrencyShort(198.75, 'USD'))).toBe('19875');
+    expect(digits(formatCurrencyShort(9999.99, 'USD'))).toBe('999999');
+  });
+
+  it('shortens only large figures', () => {
+    expect(formatCurrencyShort(12345.67, 'USD')).toMatch(/12\.3\s?K/i);
+    expect(formatCurrencyShort(4100000, 'KHR')).toMatch(/4\.1\s?M/i);
   });
 });
