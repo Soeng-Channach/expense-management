@@ -6,6 +6,7 @@ function tx(partial: Partial<Transaction>): Transaction {
   return {
     type: 'expense',
     amount: 0,
+    currency: 'USD',
     category: 'Food',
     description: '',
     date: '2026-06-01',

@@ -15,7 +15,7 @@ export function ProgressBar({ value, className, tone = 'auto' }: ProgressBarProp
     value >= 100
       ? 'bg-expense'
       : value >= 80
-        ? 'bg-amber-500'
+        ? 'bg-accent-500'
         : 'bg-income';
 
   const color =

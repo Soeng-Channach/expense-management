@@ -1,145 +1,255 @@
 import { useEffect, useMemo, useState } from 'react';
-import { addMonths, subMonths, parseISO } from 'date-fns';
-import { ChevronLeft, ChevronRight, Wallet, Trash2 } from 'lucide-react';
+import { addMonths, format, parseISO } from 'date-fns';
+import { ChevronLeft, ChevronRight, Copy, Pencil, Trash2, Wallet } from 'lucide-react';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { Dropdown } from '@/components/ui/Dropdown';
 import { BudgetProgressCard } from '@/components/budget/BudgetProgressCard';
+import { CategoryBudgetRow } from '@/components/budget/CategoryBudgetRow';
 import { CategoryBreakdownList } from '@/components/CategoryBreakdownList';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { useBudget, useBudgets } from '@/hooks/useBudgets';
+import { useMonthBudgets } from '@/hooks/useBudgets';
 import { useTransactions } from '@/hooks/useTransactions';
 import { useCategories } from '@/hooks/useCategories';
-import { useSettings } from '@/hooks/useSettings';
+import { useMoney } from '@/hooks/useMoney';
 import { useToast } from '@/context/ToastContext';
+import { setBudget, deleteBudget, copyBudgets } from '@/db/repository';
 import { categoryBreakdown } from '@/lib/analytics';
+import { roundMoney, currencyDecimals } from '@/lib/currency';
 import { currentMonthKey, monthKey, formatMonthLabel } from '@/lib/date';
 import { currencySymbol } from '@/lib/format';
-import { format } from 'date-fns';
+
+const shiftMonth = (month: string, delta: number) =>
+  format(addMonths(parseISO(`${month}-01`), delta), 'yyyy-MM');
+
+const navButton =
+  'rounded-full p-2 text-content-muted transition hover:bg-surface-muted hover:text-content focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40';
+const iconButton =
+  'rounded-lg p-1.5 text-content-muted transition hover:bg-surface-muted hover:text-content focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40';
 
 export function Budget() {
   const [month, setMonth] = useState(currentMonthKey());
-  const status = useBudget(month);
-  const { budgets, setBudget, deleteBudget } = useBudgets();
+  const { overall, categories, stored } = useMonthBudgets(month);
+  const previous = useMonthBudgets(shiftMonth(month, -1));
   const { all } = useTransactions();
-  const { lookup } = useCategories();
-  const { settings } = useSettings();
+  const { byType, lookup } = useCategories();
+  const { currency, convert, normalize } = useMoney();
   const { toast } = useToast();
-  const currency = settings.currency;
 
-  const monthBudget = useMemo(
-    () => budgets.find((b) => b.month === month),
-    [budgets, month]
-  );
+  const decimals = currencyDecimals(currency);
+  const amountProps = {
+    type: 'number' as const,
+    step: decimals === 0 ? '1' : '0.01',
+    inputMode: decimals === 0 ? ('numeric' as const) : ('decimal' as const),
+    prefix: currencySymbol(currency),
+    placeholder: decimals === 0 ? '0' : '0.00',
+  };
+
+  const overallRow = useMemo(() => stored.find((b) => b.category === ''), [stored]);
   const [amount, setAmount] = useState('');
+  const [category, setCategory] = useState('');
+  const [categoryAmount, setCategoryAmount] = useState('');
 
-  // Keep the input in sync with the selected month's saved budget.
+  // Keep the input in sync with the selected month's saved budget, shown in
+  // the display currency even if it was entered in another one.
   useEffect(() => {
-    setAmount(monthBudget ? String(monthBudget.amount) : '');
-  }, [monthBudget, month]);
+    setAmount(
+      overallRow
+        ? String(roundMoney(convert(overallRow.amount, overallRow.currency), currency))
+        : ''
+    );
+  }, [overallRow, convert, currency]);
+
+  useEffect(() => {
+    setCategory('');
+    setCategoryAmount('');
+  }, [month]);
 
   const breakdown = useMemo(
     () =>
       categoryBreakdown(
-        all.filter((t) => monthKey(t.date) === month),
+        normalize(all.filter((t) => monthKey(t.date) === month)),
         'expense',
         lookup
       ),
-    [all, month, lookup]
+    [all, month, lookup, normalize]
   );
 
-  const shift = (delta: number) => {
-    const next = delta > 0 ? addMonths(parseISO(`${month}-01`), 1) : subMonths(parseISO(`${month}-01`), 1);
-    setMonth(format(next, 'yyyy-MM'));
+  const categoryOptions = byType.expense.map((c) => ({
+    value: c.name,
+    label: c.name,
+    leading: (
+      <span
+        className="h-2.5 w-2.5 rounded-full"
+        style={{ backgroundColor: c.color ?? '#94a3b8' }}
+      />
+    ),
+  }));
+
+  const parse = (raw: string) => {
+    const value = parseFloat(raw);
+    return Number.isFinite(value) && value > 0 ? value : null;
   };
 
-  const save = async () => {
-    const value = parseFloat(amount);
-    if (!Number.isFinite(value) || value < 0) {
-      toast('Enter a valid budget amount', 'error');
+  const saveOverall = async () => {
+    const value = parse(amount);
+    if (value == null) {
+      toast('Enter a budget amount above 0', 'error');
       return;
     }
-    await setBudget(month, value);
+    await setBudget(month, value, currency);
     toast('Budget saved', 'success');
   };
 
-  const remove = async () => {
-    if (monthBudget?.id == null) return;
-    await deleteBudget(monthBudget.id);
-    toast('Budget removed', 'success');
+  const saveCategory = async () => {
+    const value = parse(categoryAmount);
+    if (!category) {
+      toast('Pick a category first', 'error');
+      return;
+    }
+    if (value == null) {
+      toast('Enter a budget amount above 0', 'error');
+      return;
+    }
+    await setBudget(month, value, currency, category);
+    toast(`${category} budget saved`, 'success');
+    setCategory('');
+    setCategoryAmount('');
+  };
+
+  const remove = async (name: string) => {
+    const row = stored.find((b) => b.category === name);
+    if (row?.id == null) return;
+    await deleteBudget(row.id);
+    toast(name ? `${name} budget removed` : 'Budget removed', 'success');
+  };
+
+  const copyPrevious = async () => {
+    const copied = await copyBudgets(shiftMonth(month, -1), month);
+    toast(
+      copied ? `Copied ${copied} ${copied === 1 ? 'budget' : 'budgets'}` : 'Nothing to copy',
+      copied ? 'success' : 'info'
+    );
   };
 
   const isCurrent = month === currentMonthKey();
+  const canCopy = stored.length === 0 && previous.stored.length > 0;
 
   return (
     <div className="space-y-4">
       {/* Month navigator */}
-      <Card className="flex items-center justify-between" padded>
-        <button
-          onClick={() => shift(-1)}
-          aria-label="Previous month"
-          className="rounded-lg p-2 text-content-muted transition hover:bg-surface-muted hover:text-content"
-        >
+      <div className="flex items-center justify-between">
+        <button onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Previous month" className={navButton}>
           <ChevronLeft className="h-5 w-5" />
         </button>
         <div className="text-center">
-          <p className="text-base font-semibold text-content">
+          <p className="font-display text-lg font-bold text-content">
             {formatMonthLabel(month)}
           </p>
-          {isCurrent && <p className="text-xs text-content-muted">Current month</p>}
+          {isCurrent && <p className="text-xs text-content-muted">This month</p>}
         </div>
-        <button
-          onClick={() => shift(1)}
-          aria-label="Next month"
-          className="rounded-lg p-2 text-content-muted transition hover:bg-surface-muted hover:text-content"
-        >
+        <button onClick={() => setMonth(shiftMonth(month, 1))} aria-label="Next month" className={navButton}>
           <ChevronRight className="h-5 w-5" />
         </button>
-      </Card>
+      </div>
 
-      {/* Set budget */}
+      {canCopy && (
+        <Button variant="secondary" fullWidth onClick={copyPrevious}>
+          <Copy className="h-4 w-4" /> Copy budgets from {formatMonthLabel(shiftMonth(month, -1))}
+        </Button>
+      )}
+
+      {/* Overall */}
       <Card>
-        <CardHeader title="Set Monthly Budget" subtitle="Your spending limit for this month" />
-        <div className="flex items-end gap-3">
+        <CardHeader title="Monthly budget" subtitle="A limit on everything you spend this month" />
+        {overall.amount > 0 ? (
+          <BudgetProgressCard status={overall} currency={currency} />
+        ) : (
+          <EmptyState
+            icon={Wallet}
+            title="No monthly budget"
+            description="Set a limit below and this page tracks your spending against it."
+            compact
+          />
+        )}
+        <div className="mt-5 flex items-end gap-2 border-t border-border/70 pt-5">
           <div className="flex-1">
             <Input
-              type="number"
-              step="0.01"
-              inputMode="decimal"
-              prefix={currencySymbol(currency)}
-              placeholder="0.00"
+              {...amountProps}
+              aria-label="Monthly budget amount"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
             />
           </div>
-          <Button onClick={save}>Save</Button>
-          {monthBudget && (
-            <Button variant="ghost" size="icon" onClick={remove} aria-label="Remove budget">
+          <Button onClick={saveOverall}>{overallRow ? 'Update' : 'Set budget'}</Button>
+          {overallRow && (
+            <Button variant="ghost" size="icon" onClick={() => remove('')} aria-label="Remove monthly budget">
               <Trash2 className="h-5 w-5" />
             </Button>
           )}
         </div>
       </Card>
 
-      {/* Usage */}
+      {/* Per category */}
       <Card>
-        <CardHeader title="Budget Usage" />
-        {status.amount > 0 ? (
-          <BudgetProgressCard status={status} currency={currency} />
-        ) : (
-          <EmptyState
-            icon={Wallet}
-            title="No budget set"
-            description="Set a monthly budget above to track your spending against it."
-            compact
-          />
+        <CardHeader title="Category budgets" subtitle="Separate limits for the categories you want to watch" />
+        {categories.length > 0 && (
+          <div className="mb-5 space-y-4">
+            {categories.map((b) => (
+              <CategoryBudgetRow
+                key={b.category}
+                status={b}
+                currency={currency}
+                color={lookup.get(`expense:${b.category}`)?.color}
+                actions={
+                  <>
+                    <button
+                      className={iconButton}
+                      aria-label={`Edit ${b.category} budget`}
+                      onClick={() => {
+                        setCategory(b.category);
+                        setCategoryAmount(String(roundMoney(b.amount, currency)));
+                      }}
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
+                    <button
+                      className={iconButton}
+                      aria-label={`Remove ${b.category} budget`}
+                      onClick={() => remove(b.category)}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </>
+                }
+              />
+            ))}
+          </div>
         )}
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+          <Dropdown
+            value={category}
+            onChange={setCategory}
+            options={categoryOptions}
+            placeholder="Category"
+          />
+          <Input
+            {...amountProps}
+            aria-label="Category budget amount"
+            value={categoryAmount}
+            onChange={(e) => setCategoryAmount(e.target.value)}
+          />
+          <Button onClick={saveCategory} className="col-span-2 sm:col-span-1">
+            {categories.some((b) => b.category === category) ? 'Update' : 'Add limit'}
+          </Button>
+        </div>
       </Card>
 
       {/* Spending breakdown */}
       {breakdown.length > 0 && (
         <Card>
-          <CardHeader title="Where it went" subtitle="Expenses by category this month" />
+          <CardHeader title="Where it went" subtitle="Expenses by category" />
           <CategoryBreakdownList data={breakdown} currency={currency} />
         </Card>
       )}

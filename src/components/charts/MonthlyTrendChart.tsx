@@ -26,20 +26,20 @@ export function MonthlyTrendChart({
         {
           label: 'Income',
           data: income,
-          backgroundColor: '#10b981',
-          borderRadius: 6,
-          maxBarThickness: 22,
+          backgroundColor: theme.income,
+          borderRadius: 5,
+          maxBarThickness: 18,
         },
         {
           label: 'Expense',
           data: expense,
-          backgroundColor: '#ef4444',
-          borderRadius: 6,
-          maxBarThickness: 22,
+          backgroundColor: theme.expense,
+          borderRadius: 5,
+          maxBarThickness: 18,
         },
       ],
     }),
-    [labels, income, expense]
+    [labels, income, expense, theme.income, theme.expense]
   );
 
   const options = useMemo<ChartOptions<'bar'>>(
@@ -55,7 +55,8 @@ export function MonthlyTrendChart({
             color: theme.text,
             usePointStyle: true,
             pointStyle: 'circle',
-            boxWidth: 8,
+            boxWidth: 7,
+            boxHeight: 7,
             padding: 16,
           },
         },

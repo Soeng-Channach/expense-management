@@ -5,6 +5,7 @@ import { Transactions } from '@/pages/Transactions';
 import { Budget } from '@/pages/Budget';
 import { Reports } from '@/pages/Reports';
 import { Categories } from '@/pages/Categories';
+import { Recurring } from '@/pages/Recurring';
 import { Settings } from '@/pages/Settings';
 import { NotFound } from '@/pages/NotFound';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
@@ -23,6 +24,7 @@ const router = createBrowserRouter([
       { path: 'transactions', element: <Transactions /> },
       { path: 'budget', element: <Budget /> },
       { path: 'reports', element: <Reports /> },
+      { path: 'recurring', element: <Recurring /> },
       { path: 'categories', element: <Categories /> },
       { path: 'settings', element: <Settings /> },
       { path: '*', element: <NotFound /> },

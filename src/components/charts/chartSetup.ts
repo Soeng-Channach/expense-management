@@ -26,16 +26,18 @@ ChartJS.register(
 );
 
 ChartJS.defaults.font.family =
-  'Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+  '"Instrument Sans", system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
 
 /** Theme-aware colors for axes, grids and tooltips. */
 export function useChartTheme() {
   const { darkMode } = useTheme();
   return {
-    text: darkMode ? '#94a3b8' : '#64748b',
-    grid: darkMode ? 'rgba(148,163,184,0.12)' : 'rgba(100,116,139,0.12)',
-    tooltipBg: darkMode ? '#1e293b' : '#ffffff',
-    tooltipText: darkMode ? '#e2e8f0' : '#0f172a',
-    tooltipBorder: darkMode ? '#334155' : '#e2e8f0',
+    text: darkMode ? '#8da4a6' : '#586d70',
+    grid: darkMode ? 'rgba(141,164,166,0.14)' : 'rgba(88,109,112,0.14)',
+    tooltipBg: darkMode ? '#162b30' : '#ffffff',
+    tooltipText: darkMode ? '#e4eeed' : '#0e2428',
+    tooltipBorder: darkMode ? '#243d42' : '#dbe4e2',
+    income: darkMode ? '#35b783' : '#1f9d6b',
+    expense: darkMode ? '#ef6b5a' : '#e2513f',
   };
 }

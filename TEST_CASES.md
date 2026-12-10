@@ -8,78 +8,55 @@ Run in a browser (mobile + desktop widths). For a clean run, reset data first:
 
 ---
 
-## 1. Currency & Exchange Conversion (primary)
+## 1. Multi-currency (primary)
 
-### TC-CUR-01 — Default currency
+Each transaction keeps the currency it was entered in. Changing the display
+currency or an exchange rate never rewrites stored amounts.
+
+### TC-CUR-01 — Default display currency
 - **Steps:** Fresh install (clear all data) → open Settings.
-- **Expected:** Currency shows **USD**; subtitle reads **"Using US Dollar (USD)"**.
+- **Expected:** Display currency shows **USD**; rates show `4100` (KHR) and `1370` (KRW).
 
-### TC-CUR-02 — Picking a currency opens the dialog
-- **Steps:** Settings → tap the currency picker → choose **KHR (Cambodian Riel)**.
-- **Expected:** A **"Change currency"** dialog appears with two buttons:
-  *Convert all amounts* and *Just change symbol (keep numbers)*.
-- **Note:** If **no dialog** appears and the symbol just changes, you are on a
-  stale cached build — clear the service worker and hard-reload.
+### TC-CUR-02 — Enter a transaction in another currency
+- **Steps:** + → pick **KHR** above the amount → enter **41000** → Add transaction.
+- **Expected:** The row shows **−៛41,000** with **≈ $10.00** beneath it.
+  The KHR amount field accepts whole numbers only (no cents).
 
-### TC-CUR-03 — Suggested rate is pre-filled and editable
-- **Steps:** Open the dialog (USD → KHR).
-- **Expected:** Rate field shows ~**4100**. Field is editable. The example line
-  reads *"$100.00 becomes ៛410,000.00"* and updates live as you edit the rate.
+### TC-CUR-03 — Totals mix currencies
+- **Preconditions:** Income **3000 USD**, expense **410000 KHR**, expense **137000 KRW**.
+- **Expected:** Dashboard balance is **$2,800.00**; money out this month is **$200.00**.
 
-### TC-CUR-04 — Convert all amounts (core)
-- **Preconditions:** One income of **3000** and one expense of **500** (USD).
-- **Steps:** Settings → currency → KHR → set rate **4100** → **Convert all amounts**.
-- **Expected:**
-  - Income transaction = **៛12,300,000.00** (3000 × 4100)
-  - Expense transaction = **៛2,050,000.00** (500 × 4100)
-  - Dashboard **Current Balance = ៛10,250,000.00** (2500 × 4100)
-  - Toast: *"Amounts converted to KHR"*; subtitle: *"Using Cambodian Riel (KHR)"*.
+### TC-CUR-04 — Switching display currency rewrites nothing
+- **Steps:** With TC-CUR-03 data, Settings → Display currency → **KRW**, then back to **USD**.
+- **Expected:** In KRW the balance reads **₩3,836,000**. Back in USD it is exactly
+  **$2,800.00** again, and every row still shows its original amount and currency.
 
-### TC-CUR-05 — Conversion also affects budgets
-- **Preconditions:** Set a monthly budget of **1000** (USD).
-- **Steps:** Convert USD → KHR @ 4100.
-- **Expected:** Budget page shows budget **៛4,100,000.00**; usage % unchanged.
+### TC-CUR-05 — Editing a rate updates totals, not entries
+- **Steps:** Settings → set `1 USD = 4000 KHR` → leave the field.
+- **Expected:** Toast *"KHR rate updated"*. The 410000 KHR row is unchanged but its
+  hint reads **≈ $102.50**; the dashboard totals move accordingly.
 
-### TC-CUR-06 — Just change symbol (no conversion)
-- **Preconditions:** Balance shows **US$3,000.00**.
-- **Steps:** Settings → currency → KHR → **Just change symbol (keep numbers)**.
-- **Expected:** Numbers are **unchanged**, only the symbol changes →
-  **៛3,000.00** everywhere. No multiplication occurs.
+### TC-CUR-06 — Invalid rate guard
+- **Steps:** Clear a rate field, or enter `0` / `-5`, then leave the field.
+- **Expected:** The field snaps back to the previous rate; nothing is saved.
 
-### TC-CUR-07 — Cancel leaves everything unchanged
-- **Steps:** Open the change-currency dialog → press **Esc** (or tap outside).
-- **Expected:** Dialog closes; currency and all amounts are **unchanged**.
+### TC-CUR-07 — Last currency is remembered
+- **Steps:** Add a KRW transaction → open + again.
+- **Expected:** The form opens with **KRW** preselected.
 
-### TC-CUR-08 — Amounts update on every screen
-- **Steps:** After any currency change, visit Dashboard, Transactions, Budget,
-  Reports.
-- **Expected:** All money values show the **new currency symbol** consistently
-  (cards, lists, charts/tooltips, summaries).
+### TC-CUR-08 — Riel symbol and decimals
+- **Expected:** Riel amounts render as **៛** with no decimals; won as **₩** with no
+  decimals; dollars with two.
 
-### TC-CUR-09 — Round-trip precision (small rates)
-- **Preconditions:** Income **3000** in USD.
-- **Steps:** Convert USD → KHR @ 4100, then KHR → USD using the suggested rate
-  (~**0.0002439**).
-- **Expected:** Balance returns to **≈ US$2,999.97** (minor rounding only — **not**
-  $0.60). Confirms small cross-rates keep precision.
+### TC-CUR-09 — Upgrade from 1.0
+- **Preconditions:** A device with 1.0 data kept in KHR.
+- **Steps:** Open 1.1.
+- **Expected:** Every old transaction and budget shows the same number as before,
+  now labelled KHR. Display currency is still KHR.
 
-### TC-CUR-10 — Riel symbol renders
-- **Steps:** Set currency to KHR.
-- **Expected:** Symbol shown is **៛** (not the text "KHR") in the picker chip and
-  amount input prefix.
-
-### TC-CUR-11 — Currency with no symbol falls back gracefully
-- **Steps:** Open the currency picker; inspect **CHF (Swiss Franc)**.
-- **Expected:** Its chip shows a **coin icon** (no duplicated "CHF CHF" text).
-
-### TC-CUR-12 — Invalid rate guard
-- **Steps:** In the convert dialog, clear the rate or enter `0` / letters.
-- **Expected:** **"Convert all amounts"** is disabled; no crash.
-
-### TC-CUR-13 — Add-transaction form uses active currency
-- **Preconditions:** Currency = KHR.
-- **Steps:** Tap **+** to add a transaction.
-- **Expected:** The amount field prefix shows **៛**.
+### TC-CUR-10 — Negative balance is marked
+- **Preconditions:** Expenses larger than income.
+- **Expected:** The balance shows a leading **−** (1.0 showed it as positive).
 
 ---
 
@@ -160,3 +137,48 @@ Run in a browser (mobile + desktop widths). For a clean run, reset data first:
 | TC-REG-01 | Open Settings, toggle Dark Mode repeatedly | Toggle knob stays centered & travels smoothly (no misalignment) |
 | TC-REG-02 | Open the add-transaction modal, open the category dropdown, press **Esc** | Only the dropdown closes; the modal stays open |
 | TC-REG-03 | Change currency and close the dialog quickly | No "Invalid currency code" crash |
+
+---
+
+## 9. Budgets by category
+
+- **TC-BUD-10:** Budget → Category budgets → **Food**, **200** → Add limit. A Food
+  bar appears showing spent of 200.
+- **TC-BUD-11:** Add Food expenses up to **160+**. A toast reports *"…% of your Food
+  budget is used"* once, when 80% is first crossed.
+- **TC-BUD-12:** Push Food past 200. Toast *"You are now over your Food budget"*; the
+  bar turns red. Further Food expenses do not repeat the toast.
+- **TC-BUD-13:** Next month with no budgets → **Copy budgets from …** copies the
+  overall and category limits.
+- **TC-BUD-14:** Rename the Food category → its budget follows the new name.
+
+## 10. Repeating transactions
+
+- **TC-REC-01:** + → amount 650, Bills, Repeat **Every month**, date = today → Add.
+  One transaction is recorded today with a repeat icon; Repeating lists the rule
+  with next month's date.
+- **TC-REC-02:** Start date 3 months ago, monthly → 4 transactions are recorded
+  (one per month up to today).
+- **TC-REC-03:** Start on the **31st** → short months record on their last day and
+  the rule returns to the 31st afterwards.
+- **TC-REC-04:** Pause a rule, wait past its date (or change the device date),
+  reopen → nothing is recorded. Resume → next date is the upcoming occurrence;
+  the paused period is not back-filled.
+- **TC-REC-05:** Remove a rule → already recorded transactions stay.
+- **TC-REC-06:** Reload the app twice on a due date → the occurrence is recorded once.
+
+## 11. Backup, restore and export
+
+- **TC-DAT-10:** With 5+ transactions and no backup, the dashboard shows a backup
+  reminder. **Back up now** downloads a file and hides it; **Remind me in 7 days**
+  hides it for a week.
+- **TC-DAT-11:** Restore → **Add what is missing** with a backup that overlaps local
+  data: only entries not already present are added; local settings are kept.
+  Running it again adds nothing.
+- **TC-DAT-12:** Restore → **Replace everything**: local data is replaced by the backup.
+- **TC-DAT-13:** A 1.0 backup file (no currencies) restores, with amounts labelled
+  in the currency that backup was kept in.
+- **TC-DAT-14:** **Export transactions as CSV** opens in Excel / Google Sheets with
+  Khmer and Korean descriptions intact and one row per transaction.
+- **TC-DAT-15:** Settings → **Protect** asks the browser for persistent storage and
+  reports the result.

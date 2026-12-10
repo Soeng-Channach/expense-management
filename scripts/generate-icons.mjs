@@ -2,7 +2,7 @@
  * Generates PWA PNG icons with no native dependencies.
  *
  * Draws the TrackExpense logo (gradient rounded square + an ascending white
- * trend arrow + an emerald accent dot) into raw RGBA pixels, then encodes them
+ * trend arrow + a marigold accent dot) into raw RGBA pixels, then encodes them
  * as PNG using only Node's built-in `zlib`. Run with: `node scripts/generate-icons.mjs`.
  */
 import { deflateSync } from 'node:zlib';
@@ -88,7 +88,7 @@ function drawIcon(size, { maskable = false } = {}) {
     rgba[i + 3] = a;
   };
 
-  // gradient background (#6366f1 -> #8b5cf6) within a rounded square
+  // gradient background (#1b6e77 -> #123c43) within a rounded square
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const lx = x - pad;
@@ -105,7 +105,7 @@ function drawIcon(size, { maskable = false } = {}) {
         }
       }
       const t = (lx + ly) / (inner * 2);
-      set(x, y, lerp(0x63, 0x8b, t), lerp(0x66, 0x5c, t), lerp(0xf1, 0xf6, t));
+      set(x, y, lerp(0x1b, 0x12, t), lerp(0x6e, 0x3c, t), lerp(0x77, 0x43, t));
     }
   }
 
@@ -149,13 +149,13 @@ function drawIcon(size, { maskable = false } = {}) {
     }
   }
 
-  // emerald accent dot at the start of the trend line
+  // marigold accent dot at the start of the trend line
   const dotR = inner * 0.0586;
   for (let y = Math.floor(P0[1] - dotR - 1); y <= P0[1] + dotR + 1; y++) {
     for (let x = Math.floor(P0[0] - dotR - 1); x <= P0[0] + dotR + 1; x++) {
       const d = Math.hypot(x + 0.5 - P0[0], y + 0.5 - P0[1]);
       const cov = Math.max(0, Math.min(1, dotR + 0.5 - d));
-      if (cov > 0) blend(x, y, 0x34, 0xd3, 0x99, cov);
+      if (cov > 0) blend(x, y, 0xf9, 0xc3, 0x49, cov);
     }
   }
 

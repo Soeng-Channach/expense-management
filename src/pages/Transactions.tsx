@@ -7,7 +7,7 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { TransactionList } from '@/components/transactions/TransactionList';
 import { useTransactions } from '@/hooks/useTransactions';
 import { useCategories } from '@/hooks/useCategories';
-import { useSettings } from '@/hooks/useSettings';
+import { useMoney } from '@/hooks/useMoney';
 import { summarize } from '@/lib/analytics';
 import { formatCurrency } from '@/lib/format';
 import type { TransactionType } from '@/types';
@@ -25,9 +25,12 @@ export function Transactions() {
     search,
   });
   const { categories, lookup } = useCategories();
-  const { settings } = useSettings();
+  const { currency, normalize } = useMoney();
 
-  const totals = useMemo(() => summarize(transactions), [transactions]);
+  const totals = useMemo(
+    () => summarize(normalize(transactions)),
+    [transactions, normalize]
+  );
 
   // Build category filter options (unique names; a color dot as the leading visual).
   const categoryOptions = useMemo(() => {
@@ -93,38 +96,32 @@ export function Transactions() {
       </Card>
 
       {/* Filtered summary */}
-      <div className="grid grid-cols-3 gap-3">
-        <div className="card p-3 text-center">
-          <p className="text-xs text-content-muted">Income</p>
-          <p className="mt-0.5 text-sm font-bold tabular-nums text-income">
-            {formatCurrency(totals.income, settings.currency, { compact: true })}
-          </p>
-        </div>
-        <div className="card p-3 text-center">
-          <p className="text-xs text-content-muted">Expense</p>
-          <p className="mt-0.5 text-sm font-bold tabular-nums text-expense">
-            {formatCurrency(totals.expense, settings.currency, { compact: true })}
-          </p>
-        </div>
-        <div className="card p-3 text-center">
-          <p className="text-xs text-content-muted">Net</p>
-          <p className="mt-0.5 text-sm font-bold tabular-nums text-content">
-            {formatCurrency(totals.balance, settings.currency, { compact: true })}
-          </p>
-        </div>
-      </div>
+      <dl className="card grid grid-cols-3 divide-x divide-border/70">
+        {[
+          { label: 'In', value: totals.income, cls: 'text-income' },
+          { label: 'Out', value: totals.expense, cls: 'text-content' },
+          { label: 'Net', value: totals.balance, cls: totals.balance < 0 ? 'text-expense' : 'text-content' },
+        ].map((item) => (
+          <div key={item.label} className="px-3 py-3 text-center">
+            <dt className="text-xs text-content-muted">{item.label}</dt>
+            <dd className={`figure mt-0.5 text-base ${item.cls}`}>
+              {formatCurrency(item.value, currency, { compact: true })}
+            </dd>
+          </div>
+        ))}
+      </dl>
 
       {/* List */}
       <Card>
         <TransactionList
           transactions={transactions}
           lookup={lookup}
-          currency={settings.currency}
+          currency={currency}
           grouped
-          emptyTitle={search || category || type !== 'all' ? 'No matches' : 'No transactions yet'}
+          emptyTitle={search || category || type !== 'all' ? 'Nothing matches' : 'No transactions yet'}
           emptyDescription={
             search || category || type !== 'all'
-              ? 'Try adjusting your filters.'
+              ? 'Clear the search or pick a different filter.'
               : 'Tap the + button to record your first transaction.'
           }
         />

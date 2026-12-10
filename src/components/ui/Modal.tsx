@@ -51,20 +51,20 @@ export function Modal({
         type="button"
         aria-label="Close"
         tabIndex={-1}
-        className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm animate-fade-in"
+        className="absolute inset-0 bg-brand-950/60 backdrop-blur-sm animate-fade-in"
         onClick={onClose}
       />
       <div
         className={cn(
           'relative z-10 w-full bg-surface shadow-card-hover',
-          'rounded-t-2xl sm:rounded-2xl animate-slide-up',
+          'rounded-t-3xl sm:rounded-3xl animate-slide-up',
           'max-h-[92vh] flex flex-col',
           sizeClasses[size]
         )}
       >
         {title && (
           <div className="flex items-center justify-between border-b border-border px-5 py-4">
-            <h2 className="text-lg font-semibold text-content">{title}</h2>
+            <h2 className="text-lg font-bold tracking-tight text-content">{title}</h2>
             <button
               onClick={onClose}
               aria-label="Close"

@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Instrument+Sans:wght@400..700&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -7,22 +7,22 @@
 @layer base {
   :root {
     /* Light theme surfaces (RGB triplets for Tailwind alpha support) */
-    --canvas: 244 246 251;
+    --canvas: 237 242 241;
     --surface: 255 255 255;
-    --surface-muted: 248 250 252;
-    --border: 226 232 240;
-    --content: 15 23 42;
-    --content-muted: 100 116 139;
+    --surface-muted: 243 247 246;
+    --border: 219 228 226;
+    --content: 14 36 40;
+    --content-muted: 88 109 112;
   }
 
   .dark {
     /* Dark theme surfaces */
-    --canvas: 10 14 25;
-    --surface: 22 28 43;
-    --surface-muted: 30 38 56;
-    --border: 44 54 76;
-    --content: 226 232 240;
-    --content-muted: 148 163 184;
+    --canvas: 8 20 23;
+    --surface: 15 31 35;
+    --surface-muted: 22 43 48;
+    --border: 36 61 66;
+    --content: 228 238 237;
+    --content-muted: 141 164 166;
   }
 
   * {
@@ -31,6 +31,21 @@
 
   html {
     -webkit-tap-highlight-color: transparent;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-display;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 
   body {
@@ -53,7 +68,12 @@
 
 @layer components {
   .card {
-    @apply rounded-2xl bg-surface border border-border shadow-card;
+    @apply rounded-2xl bg-surface border border-border/70 shadow-card;
+  }
+
+  /* Money figures: display face, aligned digits. */
+  .figure {
+    @apply font-display font-semibold tabular-nums tracking-tight;
   }
 
   .input-base {

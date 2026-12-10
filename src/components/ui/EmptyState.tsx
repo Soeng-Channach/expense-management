@@ -22,7 +22,7 @@ export function EmptyState({
         compact ? 'py-8' : 'py-14'
       }`}
     >
-      <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-400">
+      <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-surface-muted text-brand-600 dark:text-brand-300">
         <Icon className="h-7 w-7" />
       </div>
       <h3 className="text-base font-semibold text-content">{title}</h3>

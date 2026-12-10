@@ -8,19 +8,25 @@ your device in IndexedDB.
 
 ## ✨ Features
 
-- **Dashboard** — current balance, total & monthly income/expenses, savings,
-  expense-by-category doughnut chart, 6-month income vs. expense trend, and
-  recent transactions.
-- **Transactions** — add / edit / delete with type, amount, category,
+- **Multi-currency** — every transaction keeps the currency it was entered in
+  (USD, KHR, KRW). Totals, charts and budgets are converted to a display
+  currency at view time using rates you edit in Settings, so switching currency
+  never rewrites or rounds your records.
+- **Dashboard** — balance, this month's money in and out, budget progress,
+  expense-by-category doughnut, 6-month trend and latest transactions.
+- **Transactions** — add / edit / delete with type, amount, currency, category,
   description and date. Search and filter by type & category.
+- **Repeating transactions** — mark an entry as weekly, monthly or yearly and
+  it is recorded on each due date. Pause, resume or remove rules any time.
 - **Categories** — full CRUD with custom icons & colors. Sensible defaults are
   seeded on first launch.
-- **Budgets** — set a monthly budget, track usage and remaining amount, and get
-  a warning as you approach or exceed it. Navigate month-by-month.
+- **Budgets** — an overall monthly limit plus limits per category, a toast when
+  an expense crosses 80% or 100%, and one-tap copy from the previous month.
 - **Reports** — daily / weekly / monthly / yearly breakdowns with category
   analysis, income-vs-expense comparison and savings analysis.
-- **Settings** — export/import JSON backups, clear all data, dark-mode toggle
-  and currency selection.
+- **Backup & export** — JSON backups, restore by merging or replacing, CSV
+  export for spreadsheets, a monthly backup reminder, and a request for
+  persistent browser storage.
 - **PWA** — installable, works fully offline, auto-updating service worker,
   caching strategies, app icons and an in-app install prompt.
 
@@ -69,7 +75,7 @@ track-expense/
 │   └── generate-icons.mjs       # dependency-free PNG icon generator
 ├── src/
 │   ├── components/
-│   │   ├── budget/              # BudgetProgressCard
+│   │   ├── budget/              # BudgetProgressCard, CategoryBudgetRow
 │   │   ├── categories/          # CategoryFormModal
 │   │   ├── charts/              # Chart.js setup, pie & trend charts
 │   │   ├── dashboard/           # StatCard
@@ -82,10 +88,10 @@ track-expense/
 │   │   ├── InstallPrompt.tsx
 │   │   └── PWABadge.tsx
 │   ├── context/                 # Theme, Toast, TransactionModal providers
-│   ├── db/                      # Dexie schema, seed data, repository (CRUD)
+│   ├── db/                      # Dexie schema + migration, seed, repository, budget alerts
 │   ├── hooks/                   # useTransactions, useCategories, useBudgets…
-│   ├── lib/                     # analytics, date, format, icons, cn, download
-│   ├── pages/                   # Dashboard, Transactions, Budget, Reports…
+│   ├── lib/                     # analytics, currency, budget, recurring, csv, backup…
+│   ├── pages/                   # Dashboard, Transactions, Budget, Recurring, Reports…
 │   ├── types/                   # shared domain types
 │   ├── App.tsx                  # router + providers
 │   ├── main.tsx                 # entry
@@ -96,23 +102,38 @@ track-expense/
 └── tsconfig*.json
 ```
 
-## 🗄 Database Schema (Dexie v1)
+## 🗄 Database Schema (Dexie v2)
 
 ```ts
-transactions: '++id, type, category, date, createdAt'
-categories:   '++id, type, &[name+type]'   // unique name per type
-budgets:      '++id, &month'                // one budget per yyyy-MM
-settings:     '++id'                        // single row (id = 1)
+transactions: '++id, type, category, date, createdAt, recurringId'
+categories:   '++id, type, &[name+type]'        // unique name per type
+budgets:      '++id, &[month+category], month'  // category '' = overall budget
+recurring:    '++id, nextDate'                  // repeating rules
+settings:     '++id'                            // single row (id = 1)
 ```
 
 Default categories and a settings row are seeded automatically the first time
 the database is created (Dexie `populate` event).
 
+**Upgrading from v1** happens automatically on first launch: existing
+transactions and budgets are stamped with the currency the app was set to, so
+no number changes. `src/db/migration.test.ts` covers this.
+
+### Money
+
+- Amounts are stored in their own currency and rounded to that currency's unit
+  when saved (cents for USD, whole units for KHR and KRW).
+- `settings.rates` holds units per 1 USD. `useMoney()` converts to the display
+  currency for totals; stored records are never modified by a conversion.
+- Past months are converted at today's rates, so historic totals shift slightly
+  when you edit a rate.
+
 ## 🔐 Data & Privacy
 
-Everything is stored locally via IndexedDB. Use **Settings → Export** to create a
-JSON backup, and **Import** to restore it on another device/browser. **Clear All
-Data** wipes everything and restores the factory defaults.
+Everything is stored locally via IndexedDB. Use **Settings → Save a backup
+file** to create a JSON backup, and **Restore from a backup file** to bring it
+back on any device/browser, either merged into what is there or replacing it.
+**Clear all data** wipes everything and restores the factory defaults.
 
 ## 📦 PWA Notes
 

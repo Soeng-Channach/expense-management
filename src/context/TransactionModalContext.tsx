@@ -11,12 +11,13 @@ import { Button } from '@/components/ui/Button';
 import {
   TransactionForm,
   TRANSACTION_FORM_ID,
+  type RepeatChoice,
 } from '@/components/transactions/TransactionForm';
 import { useSettings } from '@/hooks/useSettings';
 import type { Transaction, TransactionType } from '@/types';
 
 interface TransactionModalContextValue {
-  openAdd: (type?: TransactionType) => void;
+  openAdd: (type?: TransactionType, repeat?: RepeatChoice) => void;
   openEdit: (transaction: Transaction) => void;
   close: () => void;
 }
@@ -29,12 +30,17 @@ export function TransactionModalProvider({ children }: { children: ReactNode }) 
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Transaction | null>(null);
   const [defaultType, setDefaultType] = useState<TransactionType>('expense');
+  const [defaultRepeat, setDefaultRepeat] = useState<RepeatChoice>('none');
 
-  const openAdd = useCallback((type: TransactionType = 'expense') => {
-    setEditing(null);
-    setDefaultType(type);
-    setOpen(true);
-  }, []);
+  const openAdd = useCallback(
+    (type: TransactionType = 'expense', repeat: RepeatChoice = 'none') => {
+      setEditing(null);
+      setDefaultType(type);
+      setDefaultRepeat(repeat);
+      setOpen(true);
+    },
+    []
+  );
 
   const openEdit = useCallback((transaction: Transaction) => {
     setEditing(transaction);
@@ -54,14 +60,14 @@ export function TransactionModalProvider({ children }: { children: ReactNode }) 
       <Modal
         open={open}
         onClose={close}
-        title={editing ? 'Edit transaction' : 'Add transaction'}
+        title={editing ? 'Edit transaction' : 'New transaction'}
         footer={
           <div className="flex gap-3">
             <Button variant="secondary" fullWidth onClick={close} type="button">
               Cancel
             </Button>
             <Button type="submit" form={TRANSACTION_FORM_ID} fullWidth>
-              {editing ? 'Save changes' : 'Add'}
+              {editing ? 'Save changes' : 'Add transaction'}
             </Button>
           </div>
         }
@@ -72,6 +78,7 @@ export function TransactionModalProvider({ children }: { children: ReactNode }) 
             key={editing?.id ?? 'new'}
             transaction={editing}
             defaultType={defaultType}
+            defaultRepeat={defaultRepeat}
             currency={settings.currency}
             onSuccess={close}
           />

@@ -1,144 +1,175 @@
 import { Link } from 'react-router-dom';
-import {
-  TrendingUp,
-  TrendingDown,
-  ArrowUpRight,
-  ArrowDownRight,
-  PiggyBank,
-  ChevronRight,
-  PieChart,
-} from 'lucide-react';
+import { format } from 'date-fns';
+import { ChevronRight, PieChart, Plus } from 'lucide-react';
 import { Card, CardHeader } from '@/components/ui/Card';
-import { StatCard } from '@/components/dashboard/StatCard';
+import { Button } from '@/components/ui/Button';
 import { CategoryPieChart } from '@/components/charts/CategoryPieChart';
 import { MonthlyTrendChart } from '@/components/charts/MonthlyTrendChart';
 import { CategoryBreakdownList } from '@/components/CategoryBreakdownList';
 import { TransactionList } from '@/components/transactions/TransactionList';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { BudgetProgressCard } from '@/components/budget/BudgetProgressCard';
+import { CategoryBudgetRow } from '@/components/budget/CategoryBudgetRow';
+import { BackupReminder } from '@/components/BackupReminder';
 import { useStats } from '@/hooks/useStats';
-import { useBudget } from '@/hooks/useBudgets';
+import { useMonthBudgets } from '@/hooks/useBudgets';
 import { useRecentTransactions } from '@/hooks/useTransactions';
 import { useCategories } from '@/hooks/useCategories';
-import { useSettings } from '@/hooks/useSettings';
+import { useMoney } from '@/hooks/useMoney';
+import { useTransactionModal } from '@/context/TransactionModalContext';
 import { formatCurrency, formatPercent } from '@/lib/format';
+
+const cardLink =
+  'flex items-center rounded-lg text-sm font-semibold text-brand-700 hover:text-brand-900 dark:text-brand-300 dark:hover:text-brand-200';
 
 export function Dashboard() {
   const stats = useStats(6);
-  const budget = useBudget();
+  const budgets = useMonthBudgets();
   const recent = useRecentTransactions(5);
   const { lookup } = useCategories();
-  const { settings } = useSettings();
-  const currency = settings.currency;
+  const { currency } = useMoney();
+  const { openAdd } = useTransactionModal();
+
+  const spentShare =
+    stats.monthlyIncome > 0 ? (stats.monthlyExpense / stats.monthlyIncome) * 100 : 0;
+  const hasBudget = budgets.overall.amount > 0 || budgets.categories.length > 0;
 
   return (
     <div className="space-y-5">
-      {/* Hero balance card */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-brand-600 to-violet-600 p-6 text-white shadow-card">
-        <div className="absolute -right-8 -top-10 h-40 w-40 rounded-full bg-white/10" />
-        <div className="absolute -bottom-12 -left-6 h-32 w-32 rounded-full bg-white/10" />
-        <div className="relative">
-          <p className="text-sm font-medium text-white/80">Current Balance</p>
-          <p className="mt-1 text-4xl font-bold tracking-tight tabular-nums">
-            {formatCurrency(stats.balance, currency)}
-          </p>
-          <div className="mt-5 flex flex-wrap gap-x-8 gap-y-3 text-sm">
-            <div>
-              <p className="flex items-center gap-1 text-white/70">
-                <PiggyBank className="h-4 w-4" /> Savings
-              </p>
-              <p className="mt-0.5 font-semibold tabular-nums">
-                {formatCurrency(stats.savings, currency)}
-                {stats.totalIncome > 0 && (
-                  <span className="ml-1.5 text-xs text-white/70">
-                    ({formatPercent(stats.savingsRate)})
-                  </span>
-                )}
-              </p>
+      {/* Balance panel */}
+      <section className="rounded-3xl bg-brand-900 p-6 text-white dark:bg-brand-950 dark:ring-1 dark:ring-border sm:p-8">
+        <div className="grid gap-8 lg:grid-cols-[1.15fr_1fr] lg:items-end">
+          <div>
+            <p className="text-sm font-medium text-brand-200">Balance</p>
+            <p className="figure mt-1 break-words text-5xl font-bold sm:text-6xl">
+              {formatCurrency(stats.balance, currency)}
+            </p>
+            <p className="mt-3 text-sm text-brand-200">
+              {stats.totalIncome > 0
+                ? stats.balance >= 0
+                  ? `You have kept ${formatPercent(stats.savingsRate)} of everything you earned.`
+                  : 'You have spent more than you earned so far.'
+                : 'Add your income and expenses to see where you stand.'}
+            </p>
+          </div>
+
+          <div>
+            <p className="text-sm font-medium text-brand-200">
+              {format(new Date(), 'MMMM')}
+            </p>
+            <dl className="mt-2 space-y-1.5">
+              <div className="flex items-baseline justify-between gap-4">
+                <dt className="text-sm text-brand-100">Money in</dt>
+                <dd className="figure text-lg">
+                  {formatCurrency(stats.monthlyIncome, currency)}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-4">
+                <dt className="text-sm text-brand-100">Money out</dt>
+                <dd className="figure text-lg text-accent-300">
+                  {formatCurrency(stats.monthlyExpense, currency)}
+                </dd>
+              </div>
+            </dl>
+            {/* How much of this month's income is already spent. */}
+            <div
+              className="mt-3 h-2 overflow-hidden rounded-full bg-white/15"
+              role="img"
+              aria-label={`${Math.round(spentShare)}% of this month's income spent`}
+            >
+              <div
+                className="h-full rounded-full bg-accent-400 transition-all duration-500"
+                style={{ width: `${Math.min(spentShare, 100)}%` }}
+              />
             </div>
-            <div>
-              <p className="flex items-center gap-1 text-white/70">
-                <ArrowUpRight className="h-4 w-4" /> This month in
+            {stats.monthlyIncome > 0 && (
+              <p className="mt-2 text-xs text-brand-200">
+                {formatPercent(spentShare)} of this month's income is spent.
               </p>
-              <p className="mt-0.5 font-semibold tabular-nums">
-                {formatCurrency(stats.monthlyIncome, currency)}
-              </p>
-            </div>
-            <div>
-              <p className="flex items-center gap-1 text-white/70">
-                <ArrowDownRight className="h-4 w-4" /> This month out
-              </p>
-              <p className="mt-0.5 font-semibold tabular-nums">
-                {formatCurrency(stats.monthlyExpense, currency)}
-              </p>
-            </div>
+            )}
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* Summary stat grid */}
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <StatCard
-          label="Total Income"
-          value={formatCurrency(stats.totalIncome, currency)}
-          icon={TrendingUp}
-          tone="income"
-        />
-        <StatCard
-          label="Total Expenses"
-          value={formatCurrency(stats.totalExpense, currency)}
-          icon={TrendingDown}
-          tone="expense"
-        />
-        <StatCard
-          label="Monthly Income"
-          value={formatCurrency(stats.monthlyIncome, currency)}
-          icon={ArrowUpRight}
-          tone="income"
-        />
-        <StatCard
-          label="Monthly Expenses"
-          value={formatCurrency(stats.monthlyExpense, currency)}
-          icon={ArrowDownRight}
-          tone="expense"
-        />
-      </div>
+      <BackupReminder />
 
-      {!stats.hasData && (
+      {!stats.hasData ? (
         <Card>
           <EmptyState
             icon={PieChart}
-            title="Welcome to TrackExpense"
-            description="Add your first transaction with the + button to see your dashboard come to life."
-          />
-        </Card>
-      )}
-
-      {/* Budget snapshot */}
-      {budget.amount > 0 && (
-        <Card>
-          <CardHeader
-            title="Monthly Budget"
+            title="Nothing recorded yet"
+            description="Record what you spend and earn, in dollars, riel or won. Your totals and charts build from there."
             action={
-              <Link
-                to="/budget"
-                className="flex items-center text-sm font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400"
-              >
-                Manage <ChevronRight className="h-4 w-4" />
-              </Link>
+              <Button onClick={() => openAdd()}>
+                <Plus className="h-4 w-4" /> Add your first transaction
+              </Button>
             }
           />
-          <BudgetProgressCard status={budget} currency={currency} />
         </Card>
-      )}
+      ) : (
+        <>
+          {/* All-time figures: one strip, not three boxes */}
+          <dl className="card grid grid-cols-3 divide-x divide-border/70">
+            {[
+              { label: 'Earned in total', value: formatCurrency(stats.totalIncome, currency, { compact: true }), cls: 'text-income' },
+              { label: 'Spent in total', value: formatCurrency(stats.totalExpense, currency, { compact: true }), cls: 'text-content' },
+              { label: 'Kept this month', value: formatCurrency(stats.monthlySavings, currency, { compact: true }), cls: stats.monthlySavings < 0 ? 'text-expense' : 'text-content' },
+            ].map((item) => (
+              <div key={item.label} className="px-3 py-4 text-center sm:px-5 sm:text-left">
+                <dt className="text-xs text-content-muted sm:text-sm">{item.label}</dt>
+                <dd className={`figure mt-1 text-lg sm:text-2xl ${item.cls}`}>{item.value}</dd>
+              </div>
+            ))}
+          </dl>
 
-      {/* Charts */}
-      {stats.hasData && (
-        <div className="grid gap-4 lg:grid-cols-2">
+          {hasBudget && (
+            <Card>
+              <CardHeader
+                title="This month's budget"
+                action={
+                  <Link to="/budget" className={cardLink}>
+                    Manage <ChevronRight className="h-4 w-4" />
+                  </Link>
+                }
+              />
+              {budgets.overall.amount > 0 && (
+                <BudgetProgressCard status={budgets.overall} currency={currency} />
+              )}
+              {budgets.categories.length > 0 && (
+                <div
+                  className={
+                    budgets.overall.amount > 0
+                      ? 'mt-5 space-y-4 border-t border-border/70 pt-5'
+                      : 'space-y-4'
+                  }
+                >
+                  {budgets.categories.slice(0, 3).map((b) => (
+                    <CategoryBudgetRow
+                      key={b.category}
+                      status={b}
+                      currency={currency}
+                      color={lookup.get(`expense:${b.category}`)?.color}
+                    />
+                  ))}
+                </div>
+              )}
+            </Card>
+          )}
+
           <Card>
-            <CardHeader title="Expenses by Category" subtitle="This month" />
+            <CardHeader title="In and out" subtitle="Last 6 months" />
+            <MonthlyTrendChart
+              labels={stats.trend.labels}
+              income={stats.trend.income}
+              expense={stats.trend.expense}
+              currency={currency}
+            />
+          </Card>
+
+          <Card>
+            <CardHeader title="Where it goes" subtitle="Expenses this month" />
             {stats.expenseByCategory.length > 0 ? (
-              <div className="space-y-5">
+              <div className="grid gap-6 lg:grid-cols-2 lg:items-center">
                 <CategoryPieChart data={stats.expenseByCategory} currency={currency} />
                 <CategoryBreakdownList
                   data={stats.expenseByCategory}
@@ -150,44 +181,30 @@ export function Dashboard() {
               <EmptyState
                 icon={PieChart}
                 title="No expenses this month"
-                description="Spending will appear here once you log expenses."
+                description="Spending shows up here as you record it."
                 compact
               />
             )}
           </Card>
 
           <Card>
-            <CardHeader title="Income vs Expense" subtitle="Last 6 months" />
-            <MonthlyTrendChart
-              labels={stats.trend.labels}
-              income={stats.trend.income}
-              expense={stats.trend.expense}
+            <CardHeader
+              title="Latest"
+              action={
+                <Link to="/transactions" className={cardLink}>
+                  All transactions <ChevronRight className="h-4 w-4" />
+                </Link>
+              }
+            />
+            <TransactionList
+              transactions={recent}
+              lookup={lookup}
               currency={currency}
+              grouped={false}
             />
           </Card>
-        </div>
+        </>
       )}
-
-      {/* Recent transactions */}
-      <Card>
-        <CardHeader
-          title="Recent Transactions"
-          action={
-            <Link
-              to="/transactions"
-              className="flex items-center text-sm font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400"
-            >
-              View all <ChevronRight className="h-4 w-4" />
-            </Link>
-          }
-        />
-        <TransactionList
-          transactions={recent}
-          lookup={lookup}
-          currency={currency}
-          grouped={false}
-        />
-      </Card>
     </div>
   );
 }

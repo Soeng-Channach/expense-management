@@ -8,18 +8,22 @@ import {
 } from '@/lib/analytics';
 import { currentMonthKey, monthKey, lastMonths } from '@/lib/date';
 import { useCategories } from './useCategories';
+import { useMoney } from './useMoney';
 import type { Transaction } from '@/types';
 
 /** Aggregated figures powering the dashboard summary cards & charts. */
 export function useStats(trendMonths = 6) {
   const { lookup } = useCategories();
-  const transactions = useLiveQuery(
+  const { normalize } = useMoney();
+  const stored = useLiveQuery(
     () => db.transactions.toArray(),
     [],
     [] as Transaction[]
   );
 
   return useMemo(() => {
+    // Totals mix currencies, so everything is first expressed in one.
+    const transactions = normalize(stored);
     const month = currentMonthKey();
     const allTime = summarize(transactions);
 
@@ -52,5 +56,5 @@ export function useStats(trendMonths = 6) {
       },
       hasData: transactions.length > 0,
     };
-  }, [transactions, lookup, trendMonths]);
+  }, [stored, normalize, lookup, trendMonths]);
 }

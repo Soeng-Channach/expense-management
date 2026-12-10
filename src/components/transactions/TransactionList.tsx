@@ -8,6 +8,7 @@ import { useToast } from '@/context/ToastContext';
 import { deleteTransaction } from '@/db/repository';
 import { formatDayLabel } from '@/lib/date';
 import { formatCurrency } from '@/lib/format';
+import { useMoney } from '@/hooks/useMoney';
 import type { Transaction, Category } from '@/types';
 
 interface TransactionListProps {
@@ -30,6 +31,7 @@ export function TransactionList({
 }: TransactionListProps) {
   const { openEdit } = useTransactionModal();
   const { toast } = useToast();
+  const { convert } = useMoney();
   const [pendingDelete, setPendingDelete] = useState<Transaction | null>(null);
 
   const groups = useMemo(() => {
@@ -62,6 +64,7 @@ export function TransactionList({
       transaction={t}
       category={lookup.get(`${t.type}:${t.category}`)}
       currency={currency}
+      converted={convert(t.amount, t.currency)}
       onEdit={openEdit}
       onDelete={setPendingDelete}
     />
@@ -73,13 +76,16 @@ export function TransactionList({
         <div className="space-y-5">
           {groups.map(([date, items]) => {
             const net = items.reduce(
-              (sum, t) => sum + (t.type === 'income' ? t.amount : -t.amount),
+              (sum, t) => {
+                const value = convert(t.amount, t.currency);
+                return sum + (t.type === 'income' ? value : -value);
+              },
               0
             );
             return (
               <div key={date}>
                 <div className="mb-1 flex items-center justify-between px-2">
-                  <span className="text-xs font-semibold uppercase tracking-wide text-content-muted">
+                  <span className="text-xs font-semibold text-content-muted">
                     {formatDayLabel(date)}
                   </span>
                   <span className="text-xs font-medium tabular-nums text-content-muted">

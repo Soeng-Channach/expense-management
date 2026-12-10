@@ -5,29 +5,39 @@ export default {
   theme: {
     extend: {
       colors: {
-        // Professional finance dashboard palette
+        // Petrol teal: the ink of the ledger. Used for navigation, primary
+        // actions and the balance panel.
         brand: {
-          50: '#eef2ff',
-          100: '#e0e7ff',
-          200: '#c7d2fe',
-          300: '#a5b4fc',
-          400: '#818cf8',
-          500: '#6366f1',
-          600: '#4f46e5',
-          700: '#4338ca',
-          800: '#3730a3',
-          900: '#312e81',
-          950: '#1e1b4b',
+          50: '#eef8f8',
+          100: '#d5eeee',
+          200: '#aedcde',
+          300: '#7bc4c8',
+          400: '#47a5ab',
+          500: '#298991',
+          600: '#1b6e77',
+          700: '#175962',
+          800: '#154951',
+          900: '#123c43',
+          950: '#07262c',
+        },
+        // Marigold: the highlighter. Reserved for the one thing to act on.
+        accent: {
+          100: '#fff1cc',
+          300: '#ffd877',
+          400: '#f9c349',
+          500: '#f2a91c',
+          600: '#d48a0b',
+          700: '#a86808',
         },
         income: {
-          DEFAULT: '#10b981',
-          soft: '#d1fae5',
-          dark: '#065f46',
+          DEFAULT: '#1f9d6b',
+          soft: '#d3f1e3',
+          dark: '#0f5f40',
         },
         expense: {
-          DEFAULT: '#ef4444',
-          soft: '#fee2e2',
-          dark: '#991b1b',
+          DEFAULT: '#e2513f',
+          soft: '#fde0db',
+          dark: '#98281b',
         },
         // App surfaces (mapped through CSS variables for theming)
         surface: 'rgb(var(--surface) / <alpha-value>)',
@@ -41,8 +51,9 @@ export default {
         4.5: '1.125rem',
       },
       fontFamily: {
+        display: ['"Bricolage Grotesque"', '"Instrument Sans"', 'system-ui', 'sans-serif'],
         sans: [
-          'Inter',
+          '"Instrument Sans"',
           'system-ui',
           '-apple-system',
           'Segoe UI',
@@ -51,9 +62,9 @@ export default {
         ],
       },
       boxShadow: {
-        card: '0 1px 3px 0 rgb(0 0 0 / 0.06), 0 1px 2px -1px rgb(0 0 0 / 0.06)',
-        'card-hover': '0 10px 30px -12px rgb(0 0 0 / 0.18)',
-        fab: '0 8px 24px -6px rgb(79 70 229 / 0.5)',
+        card: '0 1px 2px 0 rgb(7 38 44 / 0.05)',
+        'card-hover': '0 18px 40px -16px rgb(7 38 44 / 0.28)',
+        fab: '0 10px 24px -8px rgb(168 104 8 / 0.65)',
       },
       borderRadius: {
         xl: '0.875rem',

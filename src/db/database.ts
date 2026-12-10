@@ -1,5 +1,12 @@
 import Dexie, { type Table } from 'dexie';
-import type { Transaction, Category, Budget, Settings } from '@/types';
+import type {
+  Transaction,
+  Category,
+  Budget,
+  Settings,
+  RecurringRule,
+} from '@/types';
+import { RATE_PER_USD } from '@/lib/currency';
 import { DEFAULT_CATEGORIES, DEFAULT_SETTINGS } from './seed';
 
 /**
@@ -11,9 +18,10 @@ export class ExpenseDB extends Dexie {
   categories!: Table<Category, number>;
   budgets!: Table<Budget, number>;
   settings!: Table<Settings, number>;
+  recurring!: Table<RecurringRule, number>;
 
-  constructor() {
-    super('track-expense-db');
+  constructor(name = 'track-expense-db') {
+    super(name);
 
     this.version(1).stores({
       // ++id => auto-increment PK; remaining fields are secondary indexes
@@ -22,6 +30,39 @@ export class ExpenseDB extends Dexie {
       budgets: '++id, &month',
       settings: '++id',
     });
+
+    // v2: every amount carries its own currency, budgets can target a
+    // category, and repeating transactions get their own table.
+    this.version(2)
+      .stores({
+        transactions: '++id, type, category, date, createdAt, recurringId',
+        budgets: '++id, &[month+category], month',
+        recurring: '++id, nextDate',
+      })
+      .upgrade(async (tx) => {
+        const settings = (await tx.table('settings').get(1)) as Settings | undefined;
+        // Before v2 all amounts were implicitly in the single app currency.
+        const currency = settings?.currency ?? DEFAULT_SETTINGS.currency;
+        await tx
+          .table('transactions')
+          .toCollection()
+          .modify((t: Transaction) => {
+            if (!t.currency) t.currency = currency;
+          });
+        await tx
+          .table('budgets')
+          .toCollection()
+          .modify((b: Budget) => {
+            if (b.category == null) b.category = '';
+            if (!b.currency) b.currency = currency;
+          });
+        if (settings) {
+          await tx.table('settings').update(1, {
+            rates: settings.rates ?? { ...RATE_PER_USD },
+            defaultBudgetCurrency: settings.defaultBudgetCurrency ?? currency,
+          });
+        }
+      });
 
     // Seed defaults the first time the database is created.
     this.on('populate', () => this.seedDefaults());

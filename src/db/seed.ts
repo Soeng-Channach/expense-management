@@ -1,4 +1,5 @@
 import type { Category, Settings } from '@/types';
+import { RATE_PER_USD } from '@/lib/currency';
 
 /**
  * Default categories seeded on first launch. `icon` values map to lucide-react
@@ -24,6 +25,7 @@ export const DEFAULT_SETTINGS: Omit<Settings, 'id'> = {
   darkMode: false,
   currency: 'USD',
   defaultBudget: undefined,
+  rates: { ...RATE_PER_USD },
 };
 
 /** Palette used when a user creates a new category without picking a color. */

@@ -4,12 +4,14 @@ import { db } from '@/db/database';
 import { summarize, categoryBreakdown } from '@/lib/analytics';
 import { getPeriodRange, isDateInRange } from '@/lib/date';
 import { useCategories } from './useCategories';
+import { useMoney } from './useMoney';
 import type { Transaction, ReportPeriod } from '@/types';
 
 /** Builds a full report (summary + breakdowns) for a period anchored on a date. */
 export function useReport(period: ReportPeriod, anchor: Date) {
   const { lookup } = useCategories();
-  const transactions = useLiveQuery(
+  const { normalize } = useMoney();
+  const stored = useLiveQuery(
     () => db.transactions.toArray(),
     [],
     [] as Transaction[]
@@ -17,7 +19,7 @@ export function useReport(period: ReportPeriod, anchor: Date) {
 
   return useMemo(() => {
     const range = getPeriodRange(period, anchor);
-    const inRange = transactions.filter((t) => isDateInRange(t.date, range));
+    const inRange = normalize(stored.filter((t) => isDateInRange(t.date, range)));
     const summary = summarize(inRange);
 
     return {
@@ -30,5 +32,5 @@ export function useReport(period: ReportPeriod, anchor: Date) {
         a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt - a.createdAt
       ),
     };
-  }, [transactions, lookup, period, anchor]);
+  }, [stored, normalize, lookup, period, anchor]);
 }

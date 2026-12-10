@@ -1,4 +1,5 @@
 /** Currency + number formatting helpers. */
+import { currencyDecimals } from './currency';
 
 export function formatCurrency(
   amount: number,
@@ -6,9 +7,10 @@ export function formatCurrency(
   opts: { signed?: boolean; compact?: boolean } = {}
 ): string {
   const { signed = false, compact = false } = opts;
+  const decimals = currencyDecimals(currency);
   const fractionDigits = {
-    minimumFractionDigits: compact ? 0 : 2,
-    maximumFractionDigits: compact ? 1 : 2,
+    minimumFractionDigits: compact ? 0 : decimals,
+    maximumFractionDigits: compact ? 1 : decimals,
     notation: compact ? ('compact' as const) : ('standard' as const),
   };
   let formatted: string;
@@ -18,13 +20,23 @@ export function formatCurrency(
       currency,
       ...fractionDigits,
     }).format(Math.abs(amount));
+    const symbol = SYMBOL_OVERRIDES[currency];
+    if (symbol) {
+      // "KHR 12,345" -> "៛12,345"; suffix locales keep their own spacing.
+      formatted = formatted.startsWith(currency)
+        ? symbol + formatted.slice(currency.length).trimStart()
+        : formatted.replace(currency, symbol);
+    }
   } catch {
     // Unknown/empty currency code — fall back to a plain formatted number.
     formatted = new Intl.NumberFormat(undefined, fractionDigits).format(
       Math.abs(amount)
     );
   }
-  if (signed && amount !== 0) return `${amount > 0 ? '+' : '−'}${formatted}`;
+  // Amounts that round to zero carry no sign ("−$0.00" reads as a bug).
+  const nonZero = /[1-9]/.test(formatted);
+  if (amount < 0 && nonZero) return `−${formatted}`;
+  if (signed && amount > 0 && nonZero) return `+${formatted}`;
   return formatted;
 }
 
