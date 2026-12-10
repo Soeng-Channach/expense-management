@@ -1,8 +1,8 @@
 /**
  * Generates PWA PNG icons with no native dependencies.
  *
- * Draws the TrackExpense logo (gradient rounded square + an ascending white
- * trend arrow + a marigold accent dot) into raw RGBA pixels, then encodes them
+ * Draws the TrackExpense logo (lit petrol gradient + a white trending-up line
+ * with a soft shadow + a marigold starting point) into raw RGBA pixels, then encodes them
  * as PNG using only Node's built-in `zlib`. Run with: `node scripts/generate-icons.mjs`.
  */
 import { deflateSync } from 'node:zlib';
@@ -73,89 +73,121 @@ function distToSeg(qx, qy, ax, ay, bx, by) {
   return Math.hypot(qx - (ax + t * dx), qy - (ay + t * dy));
 }
 
-function drawIcon(size, { maskable = false } = {}) {
-  const rgba = Buffer.alloc(size * size * 4); // transparent by default
-  const radius = maskable ? 0 : size * 0.22;
-  // maskable icons fill the full bleed; standard icons use a safe inset
-  const pad = maskable ? size * 0.12 : 0;
-  const inner = size - pad * 2;
+// Trending-up glyph on a 0..1 grid (same proportions as the in-app logo).
+const LINE = [
+  [0.083, 0.708],
+  [0.354, 0.4375],
+  [0.5625, 0.646],
+  [0.917, 0.292],
+];
+const HEAD = [
+  [0.667, 0.292],
+  [0.917, 0.292],
+  [0.917, 0.542],
+];
 
-  const set = (x, y, r, g, b, a = 255) => {
-    const i = (y * size + x) * 4;
-    rgba[i] = r;
-    rgba[i + 1] = g;
-    rgba[i + 2] = b;
-    rgba[i + 3] = a;
+function drawIcon(size, { maskable = false, fullBleed = maskable } = {}) {
+  const rgba = Buffer.alloc(size * size * 4); // transparent by default
+  // Maskable icons are full-bleed squares: the launcher cuts its own shape
+  // (circle, squircle…) out of them, so nothing may be transparent and the
+  // glyph has to stay inside the central safe zone. Standard icons carry
+  // their own rounded corners.
+  const radius = fullBleed ? 0 : size * 0.225;
+  const glyphScale = maskable ? 0.56 : 0.62;
+
+  const inside = (x, y) => {
+    if (radius === 0) return 1;
+    const rx = Math.min(x + 0.5, size - (x + 0.5));
+    const ry = Math.min(y + 0.5, size - (y + 0.5));
+    if (rx >= radius || ry >= radius) return 1;
+    const d = Math.hypot(radius - rx, radius - ry);
+    return Math.max(0, Math.min(1, radius + 0.5 - d)); // anti-aliased corner
   };
 
-  // gradient background (#1b6e77 -> #123c43) within a rounded square
+  // Background: petrol gradient, lit from the top-left like a native icon.
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      const lx = x - pad;
-      const ly = y - pad;
-      if (lx < 0 || ly < 0 || lx >= inner || ly >= inner) continue;
-      // rounded-corner test
-      if (radius > 0) {
-        const rx = Math.min(lx, inner - 1 - lx);
-        const ry = Math.min(ly, inner - 1 - ly);
-        if (rx < radius && ry < radius) {
-          const dx = radius - rx;
-          const dy = radius - ry;
-          if (dx * dx + dy * dy > radius * radius) continue;
-        }
-      }
-      const t = (lx + ly) / (inner * 2);
-      set(x, y, lerp(0x1b, 0x12, t), lerp(0x6e, 0x3c, t), lerp(0x77, 0x43, t));
+      const cov = inside(x, y);
+      if (cov <= 0) continue;
+      const t = (x + y) / (size * 2);
+      let r = lerp(0x2c, 0x08, t);
+      let g = lerp(0x96, 0x2b, t);
+      let b = lerp(0x9f, 0x33, t);
+      const glow = Math.max(0, 1 - Math.hypot(x / size - 0.28, y / size - 0.12) / 0.85);
+      const a = 0.2 * glow * glow;
+      r = Math.round(r + (255 - r) * a);
+      g = Math.round(g + (255 - g) * a);
+      b = Math.round(b + (255 - b) * a);
+      const i = (y * size + x) * 4;
+      rgba[i] = r;
+      rgba[i + 1] = g;
+      rgba[i + 2] = b;
+      rgba[i + 3] = Math.round(255 * cov);
     }
   }
 
-  // alpha-composite a colour over an already-painted (opaque) pixel
+  // alpha-composite a colour over an already-painted pixel (never outside
+  // the icon shape, so shadows do not leak past the rounded corners)
   const blend = (x, y, r, g, b, a) => {
     if (x < 0 || y < 0 || x >= size || y >= size || a <= 0) return;
     const i = (y * size + x) * 4;
+    if (rgba[i + 3] === 0) return;
     const ia = 1 - a;
     rgba[i] = Math.round(r * a + rgba[i] * ia);
     rgba[i + 1] = Math.round(g * a + rgba[i + 1] * ia);
     rgba[i + 2] = Math.round(b * a + rgba[i + 2] * ia);
-    rgba[i + 3] = Math.max(rgba[i + 3], Math.round(255 * a));
   };
 
-  // ascending white trend arrow (shaft + arrowhead), coordinates as
-  // fractions of the inner safe area so it scales with maskable padding
-  const fx = (f) => pad + inner * f;
-  const fy = (f) => pad + inner * f;
-  const P0 = [fx(0.289), fy(0.703)]; // start of the trend line
-  const P1 = [fx(0.492), fy(0.586)]; // mid bend
-  const P2 = [fx(0.703), fy(0.344)]; // arrow tip
-  const B1 = [fx(0.555), fy(0.387)]; // upper arrowhead barb
-  const B2 = [fx(0.676), fy(0.496)]; // lower arrowhead barb
-  const segs = [
-    [P0, P1],
-    [P1, P2],
-    [B1, P2],
-    [P2, B2],
+  const at = ([u, v]) => [
+    size * (0.5 + (u - 0.5) * glyphScale),
+    size * (0.5 + (v - 0.5) * glyphScale),
   ];
-  const half = inner * 0.0508; // half the stroke width
+  const line = LINE.map(at);
+  const head = HEAD.map(at);
+  const segs = [
+    [line[0], line[1]],
+    [line[1], line[2]],
+    [line[2], line[3]],
+    [head[0], head[1]],
+    [head[1], head[2]],
+  ];
+  const half = size * glyphScale * 0.072; // half the stroke width
+  const dot = line[0];
+  const dotR = half * 1.55;
 
+  const glyphDist = (px, py) => {
+    let best = Infinity;
+    for (const [a, b] of segs) {
+      const d = distToSeg(px, py, a[0], a[1], b[0], b[1]);
+      if (d < best) best = d;
+    }
+    return best;
+  };
+
+  // Soft drop shadow, then the white line on top of it.
+  const drop = size * 0.022;
+  const feather = size * 0.045;
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      let best = Infinity;
-      for (const [a, b] of segs) {
-        const d = distToSeg(x + 0.5, y + 0.5, a[0], a[1], b[0], b[1]);
-        if (d < best) best = d;
-      }
-      const cov = Math.max(0, Math.min(1, half + 0.5 - best)); // 1px AA edge
+      const px = x + 0.5;
+      const py = y + 0.5;
+      const sd = Math.min(
+        glyphDist(px, py - drop) - half,
+        Math.hypot(px - dot[0], py - drop - dot[1]) - dotR
+      );
+      const shade = Math.max(0, Math.min(1, 1 - sd / feather));
+      if (shade > 0) blend(x, y, 3, 26, 31, 0.34 * shade * shade);
+      const cov = Math.max(0, Math.min(1, half + 0.5 - glyphDist(px, py))); // 1px AA edge
       if (cov > 0) blend(x, y, 255, 255, 255, cov);
     }
   }
 
-  // marigold accent dot at the start of the trend line
-  const dotR = inner * 0.0586;
-  for (let y = Math.floor(P0[1] - dotR - 1); y <= P0[1] + dotR + 1; y++) {
-    for (let x = Math.floor(P0[0] - dotR - 1); x <= P0[0] + dotR + 1; x++) {
-      const d = Math.hypot(x + 0.5 - P0[0], y + 0.5 - P0[1]);
+  // marigold starting point
+  for (let y = Math.floor(dot[1] - dotR - 1); y <= dot[1] + dotR + 1; y++) {
+    for (let x = Math.floor(dot[0] - dotR - 1); x <= dot[0] + dotR + 1; x++) {
+      const d = Math.hypot(x + 0.5 - dot[0], y + 0.5 - dot[1]);
       const cov = Math.max(0, Math.min(1, dotR + 0.5 - d));
-      if (cov > 0) blend(x, y, 0xf9, 0xc3, 0x49, cov);
+      if (cov > 0) blend(x, y, 0xfb, 0xc4, 0x45, cov);
     }
   }
 
@@ -166,7 +198,8 @@ const targets = [
   ['pwa-192x192.png', 192, {}],
   ['pwa-512x512.png', 512, {}],
   ['maskable-icon-512x512.png', 512, { maskable: true }],
-  ['apple-touch-icon-180x180.png', 180, {}],
+  // iOS rounds the corners itself and paints transparency black.
+  ['apple-touch-icon-180x180.png', 180, { fullBleed: true }],
 ];
 
 for (const [name, size, opts] of targets) {
