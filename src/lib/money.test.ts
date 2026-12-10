@@ -117,7 +117,10 @@ describe('formatCurrencyShort', () => {
   });
 
   it('shortens only large figures', () => {
-    expect(formatCurrencyShort(12345.67, 'USD')).toMatch(/12\.3\s?K/i);
-    expect(formatCurrencyShort(4100000, 'KHR')).toMatch(/4\.1\s?M/i);
+    // The short form follows the device language ("$12.3K" in English,
+    // "$1.2만" in Korean), so check that the figure was shortened rather
+    // than its exact wording.
+    expect(digits(formatCurrencyShort(12345.67, 'USD')).length).toBeLessThan(4);
+    expect(digits(formatCurrencyShort(4100000, 'KHR')).length).toBeLessThan(4);
   });
 });
