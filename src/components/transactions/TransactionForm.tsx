@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { useForm, Controller } from 'react-hook-form';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Input } from '@/components/ui/Input';
@@ -10,7 +11,10 @@ import { CURRENCIES, currencyDecimals, roundMoney } from '@/lib/currency';
 import { FREQUENCY_LABEL } from '@/lib/recurring';
 import { getLastCurrency, setLastCurrency, requestPersistentStorage } from '@/lib/storage';
 import { getIcon } from '@/lib/icons';
+import { descriptionSuggestions } from '@/lib/suggestions';
+import { db } from '@/db/database';
 import { todayISO } from '@/lib/date';
+import { cn } from '@/lib/cn';
 import { addTransaction, updateTransaction, addRecurring } from '@/db/repository';
 import { budgetAlertsFor, budgetAlertMessage } from '@/db/alerts';
 import type { Transaction, TransactionType, RecurringFrequency } from '@/types';
@@ -86,6 +90,7 @@ export function TransactionForm({
   const selectedCurrency = watch('currency');
   const selectedCategory = watch('category');
   const repeat = watch('repeat');
+  const description = watch('description');
   const options = byType[type];
   const decimals = currencyDecimals(selectedCurrency);
 
@@ -105,6 +110,20 @@ export function TransactionForm({
       ),
     };
   });
+
+  // One-tap descriptions: the user's own most-used ones, then starters.
+  const history = useLiveQuery(
+    () =>
+      selectedCategory
+        ? db.transactions.where('category').equals(selectedCategory).toArray()
+        : [],
+    [selectedCategory],
+    []
+  );
+  const suggestions = useMemo(
+    () => descriptionSuggestions(type, selectedCategory, history),
+    [type, selectedCategory, history]
+  );
 
   // Ensure a valid category is always selected for the active type.
   useEffect(() => {
@@ -216,12 +235,44 @@ export function TransactionForm({
         )}
       />
 
-      <Input
-        label="Description"
-        placeholder={type === 'income' ? 'e.g. December salary' : 'e.g. Lunch with team'}
-        maxLength={120}
-        {...register('description')}
-      />
+      <div>
+        <Input
+          label="Description"
+          placeholder={type === 'income' ? 'e.g. December salary' : 'e.g. Lunch with team'}
+          maxLength={120}
+          {...register('description')}
+        />
+        {suggestions.length > 0 && (
+          <div
+            className="mt-2 flex flex-wrap gap-2"
+            role="group"
+            aria-label="Suggested descriptions"
+          >
+            {suggestions.map((text) => {
+              const active = description.trim().toLowerCase() === text.toLowerCase();
+              return (
+                <button
+                  key={text}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() =>
+                    setValue('description', active ? '' : text, { shouldDirty: true })
+                  }
+                  className={cn(
+                    'shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors',
+                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40',
+                    active
+                      ? 'border-brand-800 bg-brand-800 text-white dark:border-brand-400 dark:bg-brand-400 dark:text-brand-950'
+                      : 'border-border bg-surface text-content-muted hover:border-brand-400 hover:text-content'
+                  )}
+                >
+                  {text}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
 
       <div className={isEdit ? undefined : 'grid grid-cols-2 gap-3'}>
         <Input
